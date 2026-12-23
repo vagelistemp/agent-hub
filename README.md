@@ -129,3 +129,7 @@ This removes the service, the app, the commands and exactly the entries it added
 
 - [Settings, notes, local models and pictures](docs/SETTINGS.md)
 - [How it works, and how to test a change](docs/DEVELOPING.md)
+
+## Licence
+
+[MIT](LICENSE). It covers Agent Hub itself; Hermes and the providers' programs have their own licences and terms.

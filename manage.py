@@ -94,7 +94,7 @@ def install(a):
     if HERE != p["program"]:
         for x in ("service", "bin", "hermes", "docs", "app"):
             shutil.rmtree(f"{p['program']}/{x}", ignore_errors=True); shutil.copytree(f"{HERE}/{x}", f"{p['program']}/{x}", symlinks=True, ignore=shutil.ignore_patterns("__pycache__", "build", ".DS_Store"))
-        for x in ("manage.py", "install.sh", "README.md"): shutil.copy2(f"{HERE}/{x}", p["program"])
+        for x in ("manage.py", "install.sh", "README.md", "LICENSE"): shutil.copy2(f"{HERE}/{x}", p["program"])
     # commands
     links = n.setdefault("links", {}); os.makedirs(BIN, exist_ok=True)
     for name, to in {"agent-hub": "manage.py", "gitwork": "service/gitwork.py", **{"ask-" + k: "bin/ask" for k in CLOUD}}.items():
