@@ -1,0 +1,29 @@
+#!/usr/bin/python3 -I
+"""ask-claude FOLDER "BRIEF"  /  ask-codex FOLDER "BRIEF": hand a job to Claude Code or Codex through the Agent Hub.
+ask-claude --result ID shows a job that was still running. Commands it wants to run are approved in the menu bar.
+Forgiving on purpose, because a small model calls it: missing quotes are fine, and without a folder the current one is used."""
+import http.client, json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))) + "/service"); sys.dont_write_bytecode = True
+from config import PORT, STATE, LABEL
+who = os.path.basename(sys.argv[0]).replace("ask-", ""); name = who.capitalize(); a = sys.argv[1:]; home = os.path.expanduser("~")
+def stop(msg): print(f'{msg}. Run it again exactly like this, with the full folder path: ask-{who} "{home}/some/project" "Fix app.py so that it prints 5"'); sys.exit(2)
+def failed(why): print(f"{why}\n\n[{name} FAILED. Tell the user that {name} failed and why. Do not do the job yourself.]"); sys.exit(1)
+if a[:1] == ["--result"] and len(a) == 2: job = {"id": a[1]}; where = "its folder"
+else:
+    where = os.getcwd()
+    if a and os.path.isdir(a[0]): where = os.path.realpath(a.pop(0))
+    elif len(a) > 1 and a[0].startswith("/"): stop(f"The folder {a[0]} does not exist")
+    elif where in (home, "/"): stop("No folder given")
+    brief = " ".join(a).strip()
+    if not brief: stop("No instructions given")
+    w = os.environ.get("ASK_USER_WORDS")
+    if w: brief = f"The user's own words: {w}\n\nNotes from the small assistant passing this on (may contain mistakes; the user's words count): {brief}\n\nYou are the one who was asked; do the job yourself, in this folder."
+    job = {"agent": who, "folder": where, "brief": brief}
+try:
+    c = http.client.HTTPConnection("127.0.0.1", PORT, timeout=600)
+    key = open(STATE + "/client.key").read().strip()
+    c.request("POST", "/hub/ask", json.dumps(job), {"Authorization": "Bearer " + key}); r = json.loads(c.getresponse().read())
+except (OSError, ValueError, http.client.HTTPException) as e: failed(f"The Agent Hub is not answering ({e}). It starts at login; `launchctl kickstart -k gui/{os.getuid()}/{LABEL}` restarts it")
+if not r.get("done"): print(f"[{name} is STILL WORKING, or waiting for the user's OK in the menu bar. Tell the user that and stop here. The result can be read later with: ask-{who} --result {r.get('id')}]"); sys.exit(0)
+if not r.get("ok"): failed(r.get("text") or r.get("error", {}).get("message", "unknown error"))
+print(f"{r['text']}\n\n[{name} finished in {where}. Begin your reply to the user with: Done by {name}.]")

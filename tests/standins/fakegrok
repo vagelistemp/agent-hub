@@ -1,0 +1,57 @@
+#!/usr/bin/python3 -I
+import sys,json,os,time,subprocess
+S=os.environ['FAKE_DIR']+'/'; G=os.path.basename(sys.argv[0])=='fakegrok'; flag=lambda n: os.path.exists(S+n)
+def out(o): print(json.dumps(dict(jsonrpc='2.0',**o)),flush=True)
+def log(x): open(S+'acp.log','a').write(json.dumps([('grok' if G else 'gemini'),x])+'\n')
+cur={'model':'m-big','effort':'high','mode':'default'}; mcp=None; pend=None; msgs=[]; nid=[900]
+def opts():
+    o=[{'id':'model','category':'model','currentValue':cur['model'],'options':[{'value':'m-big','name':'Big'},{'value':'m-fast','name':'Fast'}]}]
+    ev=['minimal','low','medium','high','xhigh'] if G else ['low','medium','high','extra','max']
+    o.append({'id':'reasoning_effort' if G else 'thought_level','category':'thought_level','currentValue':cur['effort'],'options':[{'value':v,'name':v} for v in ev]})
+    if not G and not flag('NOPLAN'): o.append({'id':'mode','category':'mode','currentValue':cur['mode'],'options':[{'value':v,'name':v} for v in ('default','accept-edits','plan')]})
+    return o
+def say(t): out({'method':'session/update','params':{'sessionId':'A1','update':{'sessionUpdate':'agent_message_chunk','content':{'type':'text','text':t}}}})
+def fin(i,r='end_turn'): out({'id':i,'result':{'stopReason':r,'usage':{'inputTokens':100,'outputTokens':5}}})
+def tool(name,args):
+    p=subprocess.Popen([mcp['command']]+mcp['args'],stdin=-1,stdout=-1,text=True,env=dict(os.environ,**{e['name']:e['value'] for e in mcp['env']}))
+    def rq(i,m,a): p.stdin.write(json.dumps({'jsonrpc':'2.0','id':i,'method':m,'params':a})+'\n'); p.stdin.flush(); return json.loads(p.stdout.readline())
+    rq(1,'initialize',{}); l=[t['name'] for t in rq(2,'tools/list',{})['result']['tools']]; r=rq(3,'tools/call',{'name':name,'arguments':args}) if name else None; p.stdin.close(); return l,(r['result']['content'][0]['text'] if r else '')
+def perm(i,tc,opts_=True):
+    global pend
+    nid[0]+=1; pend=(nid[0],i); out({'method':'session/update','params':{'sessionId':'A1','update':dict(tc,sessionUpdate='tool_call')}})
+    out({'id':nid[0],'method':'session/request_permission','params':{'sessionId':'A1','toolCall':{'toolCallId':tc['toolCallId']},'options':[{'optionId':'yes-ever','kind':'allow_always','name':'Always'},{'optionId':'y','kind':'allow_once','name':'Allow'},{'optionId':'n','kind':'reject_once','name':'Deny'}]}})
+log({'start':sys.argv[1:],'sandbox':os.environ.get('GROK_SANDBOX')})
+while True:
+    l=sys.stdin.readline()
+    if not l: break
+    m=json.loads(l); k=m.get('method'); p=m.get('params') or {}; i=m.get('id')
+    if k=='initialize': out({'id':i,'result':{'protocolVersion':1,'agentCapabilities':{'loadSession':True,'promptCapabilities':{'image':False}},'authMethods':([{'id':'cached_token','name':'x'}] if not flag('SIGNEDOUT') else [])+[{'id':'grok.com','name':'y'}] if G else [{'id':'oauth-personal','name':'z'}]}}); authed=not G
+    elif k=='authenticate': authed=p['methodId']=='cached_token'; log({'auth':p['methodId']}); out({'id':i,'result':{}})
+    elif k in ('session/new','session/load'):
+        if flag('SIGNEDOUT') or not authed: out({'id':i,'error':{'code':-32000,'message':'Authentication required'}}); continue
+        if k=='session/load' and flag('LOST'): out({'id':i,'error':{'code':-32002,'message':'Session not found'}}); continue
+        mcp=(p.get('mcpServers') or [None])[0]; log({k:p.get('sessionId'),'rules':len(str((p.get('_meta') or {}).get('rules') or ''))})
+        if k=='session/load': say('OLD REPLAY'); out({'id':555,'method':'fs/read_text_file','params':{}})
+        out({'id':i,'result':{'sessionId':'A1','configOptions':opts()}})
+    elif k=='session/set_config_option':
+        v=p['value']
+        if G and not isinstance(v,dict): out({'id':i,'error':{'code':-32602,'message':'bad value'}}); continue
+        v=v['value'] if isinstance(v,dict) else v; cur['effort' if p['configId'] in('reasoning_effort','thought_level') else p['configId']]=v; log({'set':[p['configId'],v]}); out({'id':i,'result':{'configOptions':opts()}})
+    elif k=='session/cancel':
+        if pend: fin(pend[1],'cancelled'); pend=None
+        elif 'hang' in globals() and hang: fin(hang,'cancelled')
+    elif k=='session/prompt':
+        t=p['prompt'][0]['text']; q=t.split('</context>')[-1].split('</about>')[-1].strip(); hang=None; log({'prompt':t[:4000]})
+        if 'You are the advisor' in t: say('ADVICE from '+cur['model']+' '+cur['effort']+' saw '+('PLUM' if 'PLUM' in t else 'nothing')+(' newfile' if 'fresh.txt' in t else '')); fin(i)
+        elif 'one worker in a team' in t: open('w%s.py'%('g' if G else 'a'),'w').write('W=1\n'); (tool(None,{})[0].count('ask_advisor') and open('wg.txt','w').write(tool('ask_advisor',{'question':'ok?'})[1])); say('did it'); fin(i)
+        elif q.startswith('EDIT'): 
+            f=os.getcwd()+'/'+(q.split()[1] if len(q.split())>1 else 'm.py'); act=('edit',f); perm(i,{'toolCallId':'t1','title':'Edit file','kind':'edit','content':[{'type':'diff','path':f,'oldText':'a','newText':'b'}]})
+        elif q.startswith('MCP'): act=('run',''); perm(i,{'toolCallId':'t3','name':'call_mcp_tool','title':'MCP Tool x','kind':'execute','rawInput':{'ServerName':q.split()[1],'ToolName':'x','Arguments':{}}})
+        elif q.startswith('RUN'): act=('run',''); perm(i,{'toolCallId':'t2','title':q[4:],'kind':'execute','rawInput':{'command':q[4:]}})
+        elif q.startswith('TOOL'): a=q.split(' ',2); r=tool(a[1] if len(a)>1 else None,json.loads(a[2]) if len(a)>2 else {}); say(json.dumps(r)); fin(i)
+        elif q.startswith('HANG') or q.endswith('HANG'): hang=i; say('waiting')
+        else: say(f"{cur['model']} {cur['effort']} {cur['mode']} pid {os.getpid()}"); fin(i)
+    elif pend and i==pend[0]:
+        r=m['result']['outcome']; j=pend[1]; pend=None
+        if act[0]=='edit' and r.get('optionId')=='y': open(act[1],'a').write('#x\n'); out({'method':'session/update','params':{'sessionId':'A1','update':{'sessionUpdate':'tool_call_update','toolCallId':'t1','status':'completed'}}})
+        say('answer '+str(r.get('optionId') or r['outcome'])); fin(j)

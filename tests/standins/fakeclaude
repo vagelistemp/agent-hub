@@ -1,0 +1,12 @@
+#!/usr/bin/python3
+import sys,json,re
+def out(o): print(json.dumps(o),flush=True)
+for l in sys.stdin:
+    m=json.loads(l)
+    if m.get('type')=='control_request' and m['request']['subtype']=='initialize':
+        out({'type':'control_response','response':{'subtype':'success','request_id':m['request_id'],'response':{'models':[{'value':'default','resolvedModel':'claude-opus-x'}]+[{'value':v,'resolvedModel':'claude-'+v+'-x','displayName':v.capitalize(),'supportedEffortLevels':['low','medium','high']} for v in ('opus','sonnet','haiku')]}}})
+    if m.get('type')!='user': continue
+    t=m['message']['content'][0]['text']
+    if 'Add sub' in t and 'one worker in a team' in t: open('m.py','a').write('\n\ndef sub(a, b):\n    return a - b\n')
+    if 'Task: Chapter two' in t: open('ch2.md','w').write('Written by %s\n'%re.search(r'You are (\w+),',t).group(1))
+    out({'type':'result','subtype':'success','session_id':'C1','result':'Hm.\n```json\n{"problems":["README.md: empty"]}\n```' if 'Review this finished work' in t else 'done','usage':{}})

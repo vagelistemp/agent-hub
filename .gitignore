@@ -1,0 +1,21 @@
+# made by building or running
+app/build/
+__pycache__/
+*.pyc
+*.log
+
+# settings, keys and history of an installation never belong here
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.db
+config.json
+state/
+
+# system and editor files
+.DS_Store
+.idea/
+.vscode/
+*.swp

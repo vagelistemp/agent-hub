@@ -1,0 +1,5 @@
+name: agent-hub-pictures
+version: 1.0.0
+description: "Make and edit pictures on this Mac with the picture program set up in Agent Hub."
+author: agent-hub
+kind: backend

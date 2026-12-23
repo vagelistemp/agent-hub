@@ -1,0 +1,31 @@
+#!/usr/bin/python3
+import sys,json,time,os
+def out(o): print(json.dumps(o),flush=True)
+if sys.argv[1]!='app-server': sys.exit(3)
+wait={}
+for l in sys.stdin:
+    m=json.loads(l); k=m.get('method')
+    if k=='initialize': out({"id":m['id'],"result":{}})
+    elif k in('thread/start','thread/resume'): out({"id":m['id'],"result":{"thread":{"id":m['params'].get('threadId') or 'T1'}}}); pol=m['params']
+    elif k=='account/rateLimits/read': out({"id":m['id'],"result":{"rateLimits":{"primary":{"usedPercent":int(os.environ.get('FAKE_PCT','12')),"windowDurationMins":300,"resetsAt":time.time()+999},"secondary":{"usedPercent":5,"windowDurationMins":10080,"resetsAt":time.time()+9999}}}})
+    elif k=='turn/start':
+        t=m['params']['input'][0]['text']; out({"id":m['id'],"result":{"turn":{"id":"U1"}}})
+        if 'HANG' in t: continue
+        def say(x): out({"method":"item/agentMessage/delta","params":{"delta":x}}); out({"method":"turn/completed","params":{"threadId":"T1","turn":{"id":"U1","status":"completed"}}})
+        if 'You lead a small team' in t:
+            if os.environ.get('FAKE_FOUR'): open(os.environ['FAKE_DIR']+'/lead.txt','w').write(t); say('Four.\n```json\n'+json.dumps({'name':'Four','test':'','tasks':[{'id':str(n+1),'title':'Part '+w,'who':w,'files':[],'brief':'do it'} for n,w in enumerate(('grok','gemini','codex','martian'))]})+'\n```'); continue
+            say('Three small tasks.\n```json\n'+json.dumps({"name":"Calc","test":"python3 -m unittest","tasks":[{"id":"1","title":"Add sub","who":"claude","files":["m.py"],"brief":"Add a function sub(a, b) returning a - b at the end of m.py. Change nothing else."},{"id":"2","title":"Readme","who":"local","files":["README.md"],"brief":"readme"},{"id":"3","title":"Broken local","who":"local","files":["z.py"],"after":["2"],"brief":"BROKEN"}]})+'\n```'); continue
+        if 'Review this finished work' in t: say('Hm.\n```json\n{"problems":["README.md: empty"]}\n```'); continue
+        if 'A reviewer found' in t: open('README.md','a').write('fixed\n'); say('done'); continue
+        if 'one worker in a team' in t: open('z.py','a').write('Z=1\n'); say('wrote z'); continue
+        out({"method":"item/started","params":{"item":{"id":"f1","type":"fileChange","changes":[{"path":os.getcwd()+("/.git/hooks/post-checkout" if "GITDIR" in t else "/m.py"),"kind":{"type":"delete" if 'DELETE' in t else "update"},"diff":"-a\n+b"}]}}})
+        out({"id":77,"method":"item/fileChange/requestApproval","params":{"itemId":"f1","threadId":"T1","turnId":"U1"}})
+    elif k=='turn/interrupt': out({"id":m['id'],"result":{}}); out({"method":"turn/completed","params":{"threadId":"T1","turn":{"id":"U1","status":"interrupted"}}})
+    elif m.get('id')==77:
+        out({"method":"item/completed","params":{"item":{"id":"f1","type":"fileChange","status":"completed","changes":[{"path":os.getcwd()+"/m.py"}]}}})
+        out({"method":"item/started","params":{"item":{"id":"c1","type":"commandExecution","command":"npm test"}}})
+        out({"id":78,"method":"item/commandExecution/requestApproval","params":{"itemId":"c1","command":"npm test"}}); first=m['result']['decision']
+    elif m.get('id')==78:
+        out({"method":"thread/tokenUsage/updated","params":{"tokenUsage":{"last":{"inputTokens":100,"cachedInputTokens":40,"outputTokens":7}}}})
+        out({"method":"item/agentMessage/delta","params":{"delta":f"file {first}, command {m['result']['decision']}, pid {os.getpid()}"}})
+        out({"method":"turn/completed","params":{"threadId":"T1","turn":{"id":"U1","status":"completed"}}})

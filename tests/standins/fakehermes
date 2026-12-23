@@ -1,0 +1,3 @@
+#!/bin/bash
+case "$2" in *BROKEN*) echo no; exit 1;; esac
+echo hello > README.md; echo wrote it

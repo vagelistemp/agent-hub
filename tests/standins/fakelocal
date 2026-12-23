@@ -1,0 +1,3 @@
+#!/bin/bash
+# What the hub expects from a local model command: status, stop, start NAME (docs/SETTINGS.md)
+case "$1" in status) echo "no model running";; esac
