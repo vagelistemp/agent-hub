@@ -75,8 +75,10 @@ class Warm:
             if base: s.slot(model, "restore", base[1] + ".bin"); os.utime(f"{s.dir}/{base[1]}.json")
             s.live = t
             if not first: return None
-            other = [m for m in b["messages"] if m.get("role") == "system"] + [{"role": "user", "content": "~"}]
+            # up to the line with today's date, which would make the saved part useless tomorrow
+            other = [dict(m, content=m["content"].split("\nConversation started:")[0]) if isinstance(m.get("content"), str) else m for m in b["messages"] if m.get("role") == "system"] + [{"role": "user", "content": "~"}]
             end = same(s.tokens(model, dict(b, messages=other)), t); shared = max([same(h[2], t) for h in have] or [0]); began = time.time()
+            if SHORT <= shared < end < shared + STEP: end = shared   # a small difference near the end: keep what stays the same
             # keep what this chat shares with earlier ones (another folder, the Terminal), then all of its own instructions
             for cut in (min(shared, end), end):
                 if cut < SHORT or cut - got < STEP or 0 < end - cut < STEP: continue
