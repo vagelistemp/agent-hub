@@ -51,6 +51,21 @@ Then add the hub as a provider in Hermes, with the name `this-mac`, which Team u
 hermes config set providers.this-mac '{"name": "This Mac", "base_url": "http://127.0.0.1:8010/v1", "model": "NAME", "models": {"NAME": {"context_length": 65536}}}'
 ```
 
+### Faster new chats
+
+Hermes sends about 10,000 tokens of instructions with every new chat, and a local model on a small Mac can need a minute or two to read them. The hub can let the model read them once and keep the result on disk. Add one line to the `[*]` section of `models_file`, with a full path (`~` does not work there):
+
+```ini
+[*]
+np = 1
+slot-save-path = /Users/you/.agent-hub/state/prompts
+```
+
+- The first chat after a change (a new Hermes, llama.cpp or models file) is still slow. The next ones only read what is new.
+- It needs llama.cpp's server with one conversation at a time (`np = 1`). If it does not work with your model, requests simply go through as before, and the hub's log says `no shortcut`.
+- Each saved file can take a few hundred MB; at most five are kept per model. While Hermes names a chat, the open chat is also saved there for a moment. You can delete the folder at any time.
+- If reading is slow in general, try a larger `ub` (for example 1024) and as few layers as possible in `n-cpu-moe`, and watch the free memory.
+
 ## Pictures (advanced)
 
 With a picture program set, Hermes and the agents can ask for pictures:

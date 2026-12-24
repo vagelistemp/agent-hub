@@ -1,0 +1,38 @@
+#!/usr/bin/python3 -B
+"""A local model command and a stand-in for llama.cpp's server in one. It "reads" words and reports how many it had to read again."""
+import json, os, re, signal, subprocess, sys, time, urllib.request
+from http.server import BaseHTTPRequestHandler, HTTPServer
+T = os.environ["FAKE_DIR"]; PORT = json.load(open(os.environ.get("HUB_CONFIG") or T + "/config.json"))["local"]["port"]; PID = T + "/llama.pid"
+INI = open(T + "/models.ini").read(); m = re.search(r"^slot-save-path = (.*)$", INI, re.M); DIR = m and m.group(1); slot = []
+def words(b): return [w for x in [json.dumps(b.get("tools") or "")] + [m["role"] + " " + str(m["content"]) for m in b["messages"]] for w in x.split()]
+def read(t):
+    global slot
+    n = len(os.path.commonprefix([slot, t])); slot = list(t); return len(t) - n
+class S(BaseHTTPRequestHandler):
+    def log_message(s, *a): pass
+    def out(s, d, c=200): d = json.dumps(d).encode(); s.send_response(c); s.send_header("Content-Type", "application/json"); s.send_header("Content-Length", str(len(d))); s.end_headers(); s.wfile.write(d)
+    def do_GET(s): s.out({"data": [{"id": "tiny", "status": {"value": "loaded"}}]})
+    def do_POST(s):
+        global slot
+        b = json.loads(s.rfile.read(int(s.headers["Content-Length"])))
+        if os.path.exists(T + "/broken") and "chat" not in s.path: return s.out({"error": "no"}, 500)
+        if s.path == "/apply-template": return s.out({"prompt": " ".join(words(b))})
+        if s.path == "/tokenize": return s.out({"tokens": b["content"].split()})
+        if s.path == "/completion": return s.out({"read": read(b["prompt"])})
+        if "action=save" in s.path: json.dump(slot, open(f"{DIR}/{b['filename']}", "w")); return s.out({})
+        if "action=restore" in s.path: slot = json.load(open(f"{DIR}/{b['filename']}")); return s.out({})
+        s.out({"choices": [{"message": {"content": str(read(words(b)))}}]})
+a = sys.argv[1]
+if a == "serve":
+    if DIR and not os.path.isdir(DIR): sys.exit("no such folder: " + DIR)
+    HTTPServer(("127.0.0.1", PORT), S).serve_forever()
+elif a == "status": print("running" if os.path.exists(PID) else "no model running")
+elif a == "stop":
+    if os.path.exists(PID): os.kill(int(open(PID).read()), signal.SIGTERM); os.remove(PID); time.sleep(.2)
+    print("stopped")
+elif a == "start":
+    p = subprocess.Popen([sys.executable, "-B", __file__, "serve"], stdout=open(T + "/llama.log", "w"), stderr=-2, start_new_session=True); open(PID, "w").write(str(p.pid))
+    for _ in range(50):
+        try: urllib.request.urlopen(f"http://127.0.0.1:{PORT}/models", timeout=1); sys.exit(0)
+        except OSError: time.sleep(.1)
+    os.remove(PID); sys.exit(1)

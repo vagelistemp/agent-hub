@@ -11,6 +11,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from core import *
 import catalog, models, sessions, tools, usage
 from models import board, Busy, make_picture
+from warm import warm
+board.prepare = warm.prepare
 from agents import refresh_codex
 
 HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
@@ -156,7 +158,10 @@ class H(BaseHTTPRequestHandler):
         try: board.acquire(model)
         except (Busy, subprocess.TimeoutExpired) as e: return s.fail(503, str(e))
         c = http.client.HTTPConnection("127.0.0.1", models.MAIN_PORT if model in models.mlx_models() else models.CHAT_PORT, timeout=1800); started = False
+        keep = path.endswith("/chat/completions") and model in models.chat_models(); aside = None
+        if keep: warm.lock.acquire()
         try:
+            if keep: aside = warm.before(model, raw, board.starts)
             c.request("POST", path, raw, {"Content-Type": "application/json"}); r = c.getresponse()
             started = True; s.close_connection = True
             s.send_response(r.status); s.send_header("Content-Type", r.getheader("Content-Type", "application/json")); s.send_header("Connection", "close"); s.end_headers()
@@ -167,7 +172,12 @@ class H(BaseHTTPRequestHandler):
         except (OSError, http.client.HTTPException) as e:
             log("connection ended", model, repr(e)); s.close_connection = True
             if not started: s.fail(502, f"{model} stopped answering: {e!r}")
-        finally: c.close(); board.release()
+        finally:
+            c.close()
+            if keep:
+                try: warm.after(model, aside)
+                finally: warm.lock.release()
+            board.release()
 
 def sweeper():
     while True:

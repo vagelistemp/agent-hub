@@ -45,7 +45,7 @@ class Busy(Exception): pass
 
 class Board:
     """Requests for the loaded model share it; a request for another model waits for them to finish."""
-    def __init__(s): s.cv, s.model, s.active, s.switching, s.used, s.picture = threading.Condition(), None, 0, False, time.time(), False
+    def __init__(s): s.cv, s.model, s.active, s.switching, s.used, s.picture = threading.Condition(), None, 0, False, time.time(), False; s.starts, s.prepare = 0, lambda: None
     def ready(s):
         if s.model is None: return False
         if s.model in mlx_models(): return s.model in {m["id"] for m in (get(MAIN_PORT, "/v1/models") or {}).get("data", [])}
@@ -75,6 +75,7 @@ class Board:
         if out != "no model running":
             code, out = ai("stop")
             if code: raise Busy("The previous model did not stop: " + out)
+        s.starts += 1; s.prepare()
         code, out = ai("start", "main") if model in mlx_models() else ai("start", model, ini=INI)
         if code: ai("stop"); raise Busy(f"{model} did not start: {out}")
         s.model = model; log(model, "ready after", round(time.time() - t), "s")
