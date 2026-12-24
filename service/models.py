@@ -1,6 +1,7 @@
 """The local models: one in memory at a time, unloaded when idle. Also makes pictures, which need the memory for themselves."""
 import glob, http.client, shutil, subprocess
 from core import *
+import apple, split
 
 from config import AI, IMG, INI, MLX, PATH
 MAIN_PORT, CHAT_PORT = config.C["local"]["mlx_port"], config.C["local"]["port"]   # nothing here runs unless a local model is set up
@@ -13,7 +14,15 @@ def mlx_models():
     if not AI or not MLX: return []
     try: return sorted(n for n in os.listdir(MLX) if os.path.exists(f"{MLX}/{n}/config.json"))
     except OSError: return []
-def everything(): return mlx_models() + chat_models()
+def everything(): return mlx_models() + chat_models() + ([apple.NAME] if apple.available() else [])
+def about(model):
+    """Where the model runs, for the menu."""
+    if model == apple.NAME: return {"runs": "npu"}
+    if model in mlx_models():
+        try: c = json.load(open(f"{MLX}/{model}/config.json"))
+        except (OSError, ValueError): c = {}
+        return {"runs": "gpu", "layers": (c.get("text_config") or c).get("num_hidden_layers") or 0}
+    return dict(split.info(model), runs="gguf", later=board.model == model and board.split != split.on_cpu(model))
 def tool_env(**more): return dict({k: v for k, v in os.environ.items() if not k.startswith("HUB_")}, PATH=PATH, **more)
 def ai(*args, ini=None):
     if not AI: return 0, "no model running"
@@ -26,6 +35,7 @@ def get(port, path):
     finally: c.close()
 def size_gb(model):
     """Rough memory the model needs, from its files."""
+    if model == apple.NAME: return 2.0
     try:
         if model in mlx_models(): return sum(os.path.getsize(f"{MLX}/{model}/{f}") for f in os.listdir(f"{MLX}/{model}")) / 1e9 + 1.0
         m = re.search(r"^\[" + re.escape(model) + r"\][^\[]*?^model\s*=\s*(\S.*)$", open(INI).read(), re.M | re.S)
@@ -45,9 +55,10 @@ class Busy(Exception): pass
 
 class Board:
     """Requests for the loaded model share it; a request for another model waits for them to finish."""
-    def __init__(s): s.cv, s.model, s.active, s.switching, s.used, s.picture = threading.Condition(), None, 0, False, time.time(), False; s.starts, s.prepare = 0, lambda: None
+    def __init__(s): s.cv, s.model, s.active, s.switching, s.used, s.picture = threading.Condition(), None, 0, False, time.time(), False; s.starts, s.prepare, s.split = 0, lambda: None, 0
     def ready(s):
         if s.model is None: return False
+        if s.model == apple.NAME: return apple.ready()
         if s.model in mlx_models(): return s.model in {m["id"] for m in (get(MAIN_PORT, "/v1/models") or {}).get("data", [])}
         ids = {m["id"]: m.get("status", {}).get("value") for m in (get(CHAT_PORT, "/models") or {}).get("data", [])}
         return ids.get(s.model) == "loaded" and set(ids) == set(chat_models())
@@ -60,7 +71,7 @@ class Board:
             s.switching = True
         bump()
         try:
-            if s.model != model or not s.ready(): s.switch(model)
+            if s.model != model or s.split != split.on_cpu(model) or not s.ready(): s.switch(model)
         except BaseException:
             with s.cv: s.model, s.switching = None, False; s.cv.notify_all()
             bump(); raise
@@ -71,11 +82,14 @@ class Board:
         bump()
     def switch(s, model):
         if picture_running(): raise Busy("A picture is being made. Try again when it is finished.")
-        s.check_llama_chat(); t = time.time(); log("loading", model); code, out = ai("status")
+        s.check_llama_chat(); t = time.time(); log("loading", model); apple.stop(); code, out = ai("status")
         if out != "no model running":
             code, out = ai("stop")
             if code: raise Busy("The previous model did not stop: " + out)
-        s.starts += 1; s.prepare()
+        if model == apple.NAME:
+            if not apple.start(): raise Busy("Apple's model did not start. Is Apple Intelligence switched on in System Settings?")
+            s.model, s.split = model, 0; log(model, "ready"); return
+        s.starts += 1; s.prepare(); s.split = split.on_cpu(model)
         code, out = ai("start", "main") if model in mlx_models() else ai("start", model, ini=INI)
         if code: ai("stop"); raise Busy(f"{model} did not start: {out}")
         s.model = model; log(model, "ready after", round(time.time() - t), "s")
@@ -90,7 +104,8 @@ class Board:
             if s.model is None or s.switching or (not force and (s.active or time.time() - s.used < settings["idle_min"] * 60)): return
             s.switching = True
         try:
-            if s.ready(): log("unloading", s.model, ai("stop")[1])
+            if s.model == apple.NAME: apple.stop(); log("unloading", s.model)
+            elif s.ready(): log("unloading", s.model, ai("stop")[1])
         finally:
             with s.cv: s.model, s.switching = None, False; s.cv.notify_all()
             bump()
@@ -106,7 +121,7 @@ class Board:
         bump()
         try:
             if picture_running(): raise Busy("A picture is already being made. Try again when it is finished.")
-            s.check_llama_chat()
+            s.check_llama_chat(); apple.stop()
             if ai("status")[1] != "no model running":
                 code, out = ai("stop")
                 if code: raise Busy("The local model did not stop: " + out)

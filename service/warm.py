@@ -54,9 +54,10 @@ class Warm:
             try: os.remove(f"{s.dir}/{name}{e}")
             except FileNotFoundError: pass
     def key(s, model):
-        """Changes with the model's settings and with llama.cpp, because saved states only fit the same setup."""
+        """Changes with the model's settings and with llama.cpp, because saved states only fit the same setup.
+        Notes and the split between GPU and CPU do not matter: the split moves the experts, not what is saved."""
         exe = os.path.realpath(shutil.which("llama-server", path=models.PATH) or "")
-        return re.sub(r"\W", "_", model) + "-" + hashlib.sha256((open(models.INI).read() + exe).encode()).hexdigest()[:10] + "-"
+        return re.sub(r"\W", "_", model) + "-" + hashlib.sha256((re.sub(r"^\s*(;.*|n-cpu-moe\s*=.*)?\n", "", open(models.INI).read(), flags=re.M) + exe).encode()).hexdigest()[:10] + "-"
     def before(s, model, raw, run):
         """Called with the lock held, before the request goes out. Returns what after() needs."""
         try:

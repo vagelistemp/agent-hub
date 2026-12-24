@@ -65,7 +65,34 @@ slot-save-path = /Users/you/.agent-hub/state/prompts
 - It needs llama.cpp's server with one conversation at a time (`np = 1`). If it does not work with your model, requests simply go through as before, and the hub's log says `no shortcut`.
 - Each saved file can take a few hundred MB; at most five are kept per model. While Hermes names a chat, the open chat is also saved there for a moment. You can delete the folder at any time.
 - If reading is slow in general, try a larger `ub` (for example 1024) and watch the free memory.
-- If video stutters or windows flash while the model works, it is probably taking too much graphics memory. With a mixture-of-experts model, raise `n-cpu-moe`: that many layers keep their experts on the processor (CPU) instead of the graphics chip (GPU). On a 16 GB M5 with a 12 GB model, a 60 fps video fell to 2-20 frames a second with 8 and stayed smooth with 16. Reading became about 20% slower, writing hardly changed.
+- If video stutters or windows flash while the model works, it is probably taking too much graphics memory. With a mixture-of-experts model, pick Balanced or CPU heavy (see below). On a 16 GB M5 with a 12 GB model, a 60 fps video fell to 2-20 frames a second with 8 of 40 layers on the CPU and stayed smooth with 16.
+
+### GPU heavy, Balanced, CPU heavy
+
+For mixture-of-experts models the app shows the layers of each model (Models, "Local models: GPU and CPU") and three modes. They set how many layers keep their experts, the heavy part, on the processor (CPU) instead of the graphics chip (GPU): 40%, 70% or 100%.
+
+- What the GPU uses is locked in memory. The CPU's part is read from the model file, so macOS can take that memory back for other apps (with `load-mode = mmap`).
+- One 16 GB M5 MacBook Air, a 12 GB model with 40 layers (yours will differ):
+
+| Mode | Layers on the CPU | Locked memory, whole Mac | Writing | Reading 7,000 characters |
+|---|---|---|---|---|
+| GPU heavy | 16 | 10.3 GB | 17-21 tokens/s | 5 s |
+| Balanced | 28 | 7.8 GB | 18 tokens/s | 7.5 s |
+| CPU heavy | 40 | 5.0 GB | 14-15 tokens/s | 8-10 s |
+
+- An idle model is loaded again at once. One that is writing finishes first and changes with the next message.
+- The mode is written as `n-cpu-moe` in the model's own section of `models_file`. Nothing changes until you pick one. Other models only show their layers.
+- Other percentages, for example for a Mac with more memory: `"modes": {"gpu": 0, "balanced": 50, "cpu": 100}` inside `"local"`.
+
+### Apple's own model on the NPU
+
+Recent versions of macOS come with a small model and the command `fm`. On an M5 it wrote about 60 tokens a second while the GPU stayed idle, so it suits quick questions and short texts while the Mac is busy with something else. It works without any other local model:
+
+1. Switch on Apple Intelligence, then run `fm respond "Hello"` once in Terminal. If it asks you to accept Apple's terms, do that first.
+2. Add `"apple": true` inside `"local"` in the settings file and run `agent-hub restart`.
+3. Add `apple-npu` to the models of `this-mac` in Hermes, as above. Use 65536 as its context length: Hermes does not accept less, and the hub shortens the chat itself.
+
+It gets only the conversation, about 3,500 words, and the oldest parts drop off. It has no tools and cannot open files, its safety filter sometimes refuses harmless questions, and it is weaker in smaller languages. The hub never runs it beside another local model: together both became slow and video froze. If port 8002 is taken, set `"apple_port"`.
 
 ## Pictures (advanced)
 

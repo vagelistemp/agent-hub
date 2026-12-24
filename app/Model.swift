@@ -2,7 +2,7 @@ import SwiftUI
 import ServiceManagement
 @preconcurrency import UserNotifications
 
-struct ModelInfo: Codable, Identifiable { let name: String; let gb: Double; var id: String { name } }
+struct ModelInfo: Codable, Identifiable { let name: String; let gb: Double; var runs, split: String?; var layers, cpu: Int?; var can_split, later: Bool?; var id: String { name } }
 struct Mem: Codable { let percent: Int?; let free_gb: Double?; let total_gb: Int? }
 struct Pick: Codable, Equatable { var use = true, model = "", effort = "", advisor_on = false, advisor = "", advisor_effort = "" }
 struct AnyPick: Codable, Equatable {}   // only whether there is something to go back to

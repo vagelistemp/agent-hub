@@ -112,7 +112,7 @@ struct NowView: View {
                 Text(["save": s.local ? "Local models only. All subscriptions are off." : "All subscriptions are off.", "balanced": "Claude and Codex on. Handoffs stop at \(s.settings.cutoff)% of a limit.", "heavy": "Claude and Codex on, thinking harder. Handoffs stop at \(s.settings.cutoff)%."][s.settings.profile] ?? "").font(.caption).foregroundStyle(.secondary)
             }
             Box(title: "Subscriptions") { ForEach(cloud.filter { s.agents[$0]?.installed == true }, id: \.self) { AgentRow(hub: hub, s: s, agent: $0) } }
-            if s.local { Box(title: "Local model") {
+            if !s.models.isEmpty { Box(title: "Local model") {
                 HStack {
                     Circle().fill(s.loaded != nil ? .green : .secondary.opacity(0.4)).frame(width: 8, height: 8)
                     Text(s.picture ? "Resting while a picture is made" : s.switching ? "Loading or unloading..." : s.loaded.map { $0 + (s.active > 0 ? " is writing" : " is ready") } ?? "Asleep. Wakes when Hermes needs it.")
@@ -181,6 +181,36 @@ func modelName(_ s: HubState, _ agent: String, _ id: String) -> String {
 }
 func effortsOf(_ s: HubState, _ agent: String, _ id: String) -> [String] { let ms = s.agents[agent]?.models ?? []; return (id.isEmpty ? ms.first { $0.default } : ms.first { $0.id == id })?.efforts ?? [] }
 
+/// Which layers of a local model work on the graphics chip, and three ways to divide them.
+struct SplitBox: View {
+    let hub: Hub; let s: HubState
+    let about = ["gpu": "Reads long texts fastest. Leaves the least memory for other apps.", "balanced": "Writes about as fast, reads a little slower. Leaves more memory for other apps.", "cpu": "Easiest on the graphics chip and leaves the most memory. Reads and writes slower."]
+    var body: some View {
+        Box(title: "Local models: GPU and CPU") {
+            ForEach(s.models.filter { $0.runs != nil }) { m in
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack { Text(m.name).fontWeight(.medium); if m.name == s.loaded { Text("awake").font(.caption).foregroundStyle(.green) }; Spacer(); Text(note(m)).font(.caption).foregroundStyle(.secondary) }
+                    if m.can_split == true, let n = m.layers, let c = m.cpu {
+                        HStack(spacing: 1.5) { ForEach(0..<min(n, 120), id: \.self) { i in RoundedRectangle(cornerRadius: 1).fill(i < c ? Color.orange : .indigo).frame(height: 12) } }
+                            .accessibilityElement().accessibilityLabel("\(c) of \(n) layers use the CPU")
+                        Picker("How \(m.name) is divided", selection: Binding(get: { m.split ?? "" }, set: { hub.post("/hub/split", ["name": m.name, "mode": $0]) })) {
+                            Text("GPU heavy").tag("gpu"); Text("Balanced").tag("balanced"); Text("CPU heavy").tag("cpu") }.pickerStyle(.segmented).labelsHidden().disabled(s.switching || s.picture)
+                        Text(m.later == true ? (s.switching ? "Loading again with the new mode..." : "The new mode starts with your next message.") : about[m.split ?? ""] ?? "Set by hand in the models file.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }.padding(.vertical, 3)
+            }
+            if s.models.contains(where: { $0.can_split == true }) {
+                HStack(spacing: 5) { RoundedRectangle(cornerRadius: 2).fill(.indigo).frame(width: 9, height: 9); Text("all on GPU"); RoundedRectangle(cornerRadius: 2).fill(.orange).frame(width: 9, height: 9).padding(.leading, 6); Text("heavy part on CPU") }.font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+    func note(_ m: ModelInfo) -> String {
+        if m.runs == "npu" { return "runs on the NPU" }
+        let n = m.layers ?? 0; if m.can_split == true { return "\(m.cpu ?? 0) of \(n) layers use the CPU" }
+        return n > 0 ? "\(n) layers, all on GPU" : "all on GPU"
+    }
+}
+
 struct ModelsView: View {
     @ObservedObject var hub: Hub; let s: HubState
     @StateObject private var useBox: Held<String>
@@ -190,6 +220,7 @@ struct ModelsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Picker("", selection: $useBox.v) { Text("My chats").tag("solo"); Text("Team").tag("team"); Text("Compare").tag("compare") }.pickerStyle(.segmented).labelsHidden()
+            if use == "solo", !s.models.isEmpty { SplitBox(hub: hub, s: s) }
             SetupsBox(hub: hub, s: s)
             Text(use == "solo" ? "For your own chats, pick the model and effort in Hermes. Here you choose who is on and who gives advice. Model and effort here are for jobs Hermes hands off." : use == "compare" ? "Pick \"compare\" in Hermes and ask one question. Everyone switched on here answers side by side. They only read. Then reply \"judge\" to have the answers weighed." : "Pick \"team\" in Hermes. The lead makes a plan, everyone switched on here gets the tasks that suit them, and somebody else reviews.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if use == "team" {
@@ -394,7 +425,7 @@ struct SettingsView: View {
             }
             Box(title: "This Mac") {
                 if hub.muted { HStack { Text("Notifications are off for Agent Hub.").foregroundStyle(.orange); Spacer(); Button("Turn on...") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(Bundle.main.bundleIdentifier ?? "")")!) } } }
-                if s.local { Stepper("Unload the model after \(s.settings.idle_min) min without use", value: bind(\.idle_min, "idle_min"), in: 5...120, step: 5) }
+                if !s.models.isEmpty { Stepper("Unload the model after \(s.settings.idle_min) min without use", value: bind(\.idle_min, "idle_min"), in: 5...120, step: 5) }
                 Toggle("Open this menu at login", isOn: $loginBox.v).onChange(of: login) { _, on in
                     do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { hub.message = "macOS did not allow it: \(error.localizedDescription)"; login = SMAppService.mainApp.status == .enabled } }
             }

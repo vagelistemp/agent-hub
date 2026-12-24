@@ -21,7 +21,7 @@ ask([U("x")], "/b"); check("another folder: the shared part and its own are kept
 check("both folders are fast now", max(ask([U("y")], "/a"), ask([U("z")], "/b")) < 15)
 model(None); check("fast after the model was unloaded", ask([U("w")], "/b") < 15)
 k = files(); r = ask([U("next day")], day="Friday"); check("the next day is fast too", r < 15 and files() == k, r)
-open(D + "/tiny-mine.bin", "w").write("x"); model(None); open(T + "/models.ini", "a").write("; changed\n"); old = files(); r = ask([U("v")])
+open(D + "/tiny-mine.bin", "w").write("x"); model(None); open(T + "/models.ini", "a").write("ub = 512\n"); old = files(); r = ask([U("v")])
 check("new settings: old files go, other people's stay", r < 15 and len(files()) == 2 and "tiny-mine.bin" in files() and files() != old, (r, files()))
 model(None); shutil.rmtree(D); check("works after the folder was deleted", ask([U("u")]) < 15 and len(files()) == 1)
 open(T + "/broken", "w").close(); r = ask([U("t")], "/c"); check("if saving fails the answer still comes", isinstance(r, int), r); os.remove(T + "/broken")

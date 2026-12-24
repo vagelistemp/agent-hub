@@ -1,0 +1,14 @@
+#!/usr/bin/python3 -B
+"""Stands in for Apple's `fm serve`. Answers in pieces, refuses "forbidden", and tells what it was sent."""
+import json, os, sys, time
+from http.server import BaseHTTPRequestHandler, HTTPServer
+class S(BaseHTTPRequestHandler):
+    def log_message(s, *a): pass
+    def do_GET(s): s.send_response(200); s.end_headers(); s.wfile.write(b"{}")
+    def do_POST(s):
+        b = json.loads(s.rfile.read(int(s.headers["Content-Length"]))); json.dump(b, open(os.environ["FAKE_DIR"] + "/fm.json", "w")); q = b["messages"][-1]["content"]
+        if "forbidden" in q: d = b'{"error":{"code":"500","message":"The model\'s safety guardrails were triggered."}}'; s.send_response(500); s.end_headers(); return s.wfile.write(d)
+        s.send_response(200); s.send_header("Content-Type", "text/event-stream"); s.end_headers()
+        for t in ("Hello ", "there"): s.wfile.write(b"data: " + json.dumps({"choices": [{"delta": {"content": t}}]}).encode() + b"\n\n"); s.wfile.flush(); time.sleep(1 if "slow" in q else 0)
+        s.wfile.write(b"data: [DONE]\n\n")
+HTTPServer(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])), S).serve_forever()

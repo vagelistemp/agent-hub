@@ -21,7 +21,7 @@ errors = []  # what went wrong with the local models, for the menu
 def state():
     pct, gb = models.memory(); all_ = models.everything()
     return {"rev": signal_.rev, "loaded": board.model, "active": board.active, "switching": board.switching and not board.picture, "picture": board.picture, "used": board.used,
-            "models": [{"name": n, "gb": round(models.size_gb(n), 1)} for n in all_], "memory": {"percent": pct, "free_gb": gb, "total_gb": round(models.TOTAL)},
+            "models": [dict(models.about(n), name=n, gb=round(models.size_gb(n), 1)) for n in all_], "memory": {"percent": pct, "free_gb": gb, "total_gb": round(models.TOTAL)},
             "settings": settings.d, "approvals": approvals.list(), "jobs": [dict(j.info(), session=getattr(j, "session", None)) for j in list(Job.live.values())],
             "limits": {a: limits.get(a) for a in CLOUD}, "blocked": {a: limits.blocked(a) for a in CLOUD}, "agents": catalog.info(), "setups": catalog.setups(),
             "sessions": db.run("select key,agent,cwd,mode,title,updated from sessions order by updated desc limit 12"),
@@ -94,6 +94,13 @@ class H(BaseHTTPRequestHandler):
                 later(board.unload, True)
             else: return s.fail(404, "unknown model")
             return ok()
+        if p == "split":
+            if b.get("name") not in models.chat_models(): return s.fail(404, "unknown model")
+            try: models.split.change(b["name"], b.get("mode"))
+            except (ValueError, OSError) as e: return s.fail(400, str(e))
+            log("split", b["name"], b["mode"]); bump()
+            if board.model == b["name"] and not board.active: later(board.load, b["name"])   # while it writes, the next request takes the change
+            return ok()
         if p == "setup":
             if b.get("name") not in list(catalog.SETUPS) + ["undo"]: return s.fail(400, "unknown setup")
             catalog.apply_setup(b["name"]); return ok()
@@ -157,6 +164,10 @@ class H(BaseHTTPRequestHandler):
         if model not in models.everything(): return s.fail(404, f"unknown model {model!r}")
         try: board.acquire(model)
         except (Busy, subprocess.TimeoutExpired) as e: return s.fail(503, str(e))
+        if model == models.apple.NAME:
+            try: return models.apple.reply(s, raw)
+            except (OSError, ValueError, http.client.HTTPException) as e: log("connection ended", model, repr(e)); s.close_connection = True; return
+            finally: board.release()
         c = http.client.HTTPConnection("127.0.0.1", models.MAIN_PORT if model in models.mlx_models() else models.CHAT_PORT, timeout=1800); started = False
         keep = path.endswith("/chat/completions") and model in models.chat_models(); aside = None
         if keep: warm.lock.acquire()
