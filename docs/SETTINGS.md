@@ -64,7 +64,8 @@ slot-save-path = /Users/you/.agent-hub/state/prompts
 - The first chat after a change (a new Hermes, llama.cpp or models file) is still slow. The next ones only read what is new.
 - It needs llama.cpp's server with one conversation at a time (`np = 1`). If it does not work with your model, requests simply go through as before, and the hub's log says `no shortcut`.
 - Each saved file can take a few hundred MB; at most five are kept per model. While Hermes names a chat, the open chat is also saved there for a moment. You can delete the folder at any time.
-- If reading is slow in general, try a larger `ub` (for example 1024) and as few layers as possible in `n-cpu-moe`, and watch the free memory.
+- If reading is slow in general, try a larger `ub` (for example 1024) and watch the free memory.
+- If video stutters or windows flash while the model works, it is probably taking too much graphics memory. With a mixture-of-experts model, raise `n-cpu-moe`: that many layers keep their experts on the processor (CPU) instead of the graphics chip (GPU). On a 16 GB M5 with a 12 GB model, a 60 fps video fell to 2-20 frames a second with 8 and stayed smooth with 16. Reading became about 20% slower, writing hardly changed.
 
 ## Pictures (advanced)
 
