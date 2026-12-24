@@ -103,7 +103,16 @@ Limits are respected: at 80% of a provider's limit (you can change it) handoffs 
 - What you write, and the files an agent reads, go to the provider you picked. In Team, Compare and Advisor that can be more than one.
 - The service listens on `127.0.0.1` only, refuses requests from web pages, and needs a key that only your user account can read. Programs running under your account can read that key.
 - The log holds times, names, errors and the beginning of commands that bypass let through. Your messages are not written to it.
+- If you switch on "Write my chats into my notes", your questions and the answers are saved as plain files in your notes folder. It is off at first.
 - Use one account per person, your own. Each provider has its own terms for using its program from another app, and they change; check them before you rely on this.
+
+## Update
+
+```bash
+cd agent-hub && git pull && ./install.sh
+```
+
+Your settings, history and notes stay. [CHANGELOG.md](CHANGELOG.md) says what is new in each version; `agent-hub status` shows which one you have.
 
 ## Remove it
 
@@ -128,6 +137,7 @@ This removes the service, the app, the commands and exactly the entries it added
 ## More
 
 - [Settings, notes, local models and pictures](docs/SETTINGS.md)
+- [What changed in each version](CHANGELOG.md)
 - [How it works, and how to test a change](docs/DEVELOPING.md)
 
 ## Licence

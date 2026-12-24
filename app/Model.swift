@@ -11,7 +11,7 @@ struct AgentInfo: Codable { let name, good_at, problem, login: String; let insta
 struct HubSettings: Codable, Equatable {
     var profile = "balanced", claude_on = true, codex_on = true, claude_mode = "ask", codex_mode = "ask", handoff_mode = "edits", handoff_effort = "medium"
     var cutoff = 80, warn = 80, idle_min = 15, image_bits = "auto"
-    var grok_on = true, gemini_on = true, grok_mode = "ask", gemini_mode = "ask", lead = "claude", reviewer = "", notes = "projects", project_log = true, claude_chrome = false, chat_ok = true, bypass = false
+    var grok_on = true, gemini_on = true, grok_mode = "ask", gemini_mode = "ask", lead = "claude", reviewer = "", notes = "projects", project_log = true, journal = false, claude_chrome = false, chat_ok = true, bypass = false
     var picks: [String: [String: Pick]] = [:], picks_before: [String: [String: AnyPick]] = [:], notes_for: [String] = []
     func on(_ a: String) -> Bool { ["claude": claude_on, "codex": codex_on, "grok": grok_on, "gemini": gemini_on][a] ?? true }
     func mode(_ a: String) -> String { ["claude": claude_mode, "codex": codex_mode, "grok": grok_mode, "gemini": gemini_mode][a] ?? "ask" }
@@ -30,6 +30,7 @@ struct Trouble: Codable { let at: Double; let text: String }
 struct HubState: Codable {
     let rev: Int; let loaded: String?; let active: Int; let switching, picture: Bool; let models: [ModelInfo]; let memory: Mem; let settings: HubSettings
     let approvals: [Approval]; let jobs: [JobInfo]; let limits: [String: Limit?]; let blocked: [String: String]; let agents: [String: AgentInfo]; let setups: [Setup]; let sessions: [Session]; let recent: [Past]; let error: Trouble?; let notes: Notes; let pictures: Bool; let logs, guide: String
+    var version: String?
     var local: Bool { agents["local"]?.installed == true }
 }
 struct UseRow: Codable, Identifiable { let name, source: String; let input, cached, output: Int; var id: String { name + source }; var fresh: Int { input + output } }

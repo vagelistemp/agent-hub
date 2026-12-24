@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hmac, http.client, json, select, signal, socket, subprocess, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from core import *
-import catalog, models, sessions, tools, usage
+import catalog, journal, models, sessions, tools, usage
 from models import board, Busy, make_picture
 from warm import warm
 board.prepare = warm.prepare
@@ -25,7 +25,7 @@ def state():
             "settings": settings.d, "approvals": approvals.list(), "jobs": [dict(j.info(), session=getattr(j, "session", None)) for j in list(Job.live.values())],
             "limits": {a: limits.get(a) for a in CLOUD}, "blocked": {a: limits.blocked(a) for a in CLOUD}, "agents": catalog.info(), "setups": catalog.setups(),
             "sessions": db.run("select key,agent,cwd,mode,title,updated from sessions order by updated desc limit 12"),
-            "recent": db.run("select id,kind,agent,title,status,started,ended,note from jobs where ended is not null order by ended desc limit 8"), "notes": {"vault": config.VAULT, "folder": config.NOTES}, "pictures": bool(config.IMG), "logs": config.ROOT + "/logs", "guide": os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/README.md", "error": errors[-1] if errors and time.time() - errors[-1]["at"] < 600 else None}
+            "recent": db.run("select id,kind,agent,title,status,started,ended,note from jobs where ended is not null order by ended desc limit 8"), "version": config.VERSION, "notes": {"vault": config.VAULT, "folder": config.NOTES}, "pictures": bool(config.IMG), "logs": config.ROOT + "/logs", "guide": os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/README.md", "error": errors[-1] if errors and time.time() - errors[-1]["at"] < 600 else None}
 
 def later(f, *a):
     def go():
@@ -193,7 +193,7 @@ class H(BaseHTTPRequestHandler):
 def sweeper():
     while True:
         time.sleep(20)
-        for f in (board.unload, sessions.sweep, catalog.refresh):
+        for f in (board.unload, sessions.sweep, catalog.refresh, journal.update):
             try: f()
             except Exception as e: log("sweep failed", repr(e))
 def quit_(*_):

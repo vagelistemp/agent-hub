@@ -196,7 +196,7 @@ class Codex(Agent):
             held.append(m)
     def boot(s):
         s.nojob = type("J", (), {"cancel": threading.Event()})(); s.stopping = 0; s.n = 0; s.start([PROGRAM["codex"], "app-server"])
-        s.rpc("initialize", {"clientInfo": {"name": "ai-hub", "title": "Agent Hub", "version": "1.0"}}); s.send({"method": "initialized"})
+        s.rpc("initialize", {"clientInfo": {"name": "ai-hub", "title": "Agent Hub", "version": config.VERSION}}); s.send({"method": "initialized"})
     def catalog(s):
         s.boot(); r = s.rpc("model/list", {})["data"]
         return [{"id": m.get("model") or m["id"], "name": m.get("displayName") or m["id"], "about": m.get("description") or "", "efforts": [e.get("reasoningEffort") for e in m.get("supportedReasoningEfforts") or [] if e.get("reasoningEffort") in EFFORTS],

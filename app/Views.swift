@@ -414,6 +414,8 @@ struct SettingsView: View {
                 if s.settings.notes != "off" { HStack { Text("Shared with"); Spacer(); ForEach(cloud, id: \.self) { a in Toggle(names[a]!, isOn: Binding(get: { s.settings.notes_for.contains(a) }, set: { on in hub.set("notes_for", on ? s.settings.notes_for + [a] : s.settings.notes_for.filter { $0 != a }) })).toggleStyle(.checkbox) } } }
                 Toggle("Keep a log note per project", isOn: bind(\.project_log, "project_log"))
                 Text("They write only in \(s.notes.folder)/Projects. What they read goes to that company.").font(.caption).foregroundStyle(.secondary)
+                Toggle("Write my Claude Code, Codex and Hermes chats into my notes", isOn: bind(\.journal, "journal"))
+                Text("One note per chat and one per day, in \(s.notes.folder)/logs. Made on this Mac from the programs' own logs, without tokens. Keys and passwords are taken out where they are recognised.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Toggle("Claude may use your Chrome (needs the Claude extension)", isOn: bind(\.claude_chrome, "claude_chrome"))
             }
@@ -424,6 +426,7 @@ struct SettingsView: View {
                 Text("Chats you open with Claude or Codex yourself are never cut off.").font(.caption).foregroundStyle(.secondary)
             }
             Box(title: "This Mac") {
+                if let v = s.version { Text("Agent Hub \(v)").font(.caption).foregroundStyle(.secondary) }
                 if hub.muted { HStack { Text("Notifications are off for Agent Hub.").foregroundStyle(.orange); Spacer(); Button("Turn on...") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(Bundle.main.bundleIdentifier ?? "")")!) } } }
                 if !s.models.isEmpty { Stepper("Unload the model after \(s.settings.idle_min) min without use", value: bind(\.idle_min, "idle_min"), in: 5...120, step: 5) }
                 Toggle("Open this menu at login", isOn: $loginBox.v).onChange(of: login) { _, on in

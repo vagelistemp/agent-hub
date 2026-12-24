@@ -6,12 +6,14 @@ FILE = os.environ.get("HUB_CONFIG") or HOME + "/.config/agent-hub/config.json"
 DEFAULT = {
     "port": 8010, "label": "local.agent-hub", "root": "~/.agent-hub", "projects": "~/Projects",
     "programs": {}, "extra_path": [],                                    # programs are found by themselves in the usual places
-    "notes": {"vault": "", "folder": "Agent-Hub", "also_read": []},      # an Obsidian vault, or any folder of .md files
+    "notes": {"vault": "", "folder": "Agent-Hub", "also_read": [], "leave_out": []},      # an Obsidian vault, or any folder of .md files
     "local": {"name": "Local model", "command": "", "models_file": "", "mlx_folder": "", "mlx_port": 8000, "port": 8001,
               "modes": {"gpu": 40, "balanced": 70, "cpu": 100},           # percent of the layers with their experts on the CPU
               "apple": False, "apple_command": "/usr/bin/fm", "apple_port": 8002},
     "pictures": {"name": "Pictures", "command": ""},
 }
+try: VERSION = open(os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/VERSION").read().strip()
+except OSError: VERSION = "?"
 def load():
     try: d = json.load(open(FILE))
     except FileNotFoundError: d = {}

@@ -29,6 +29,16 @@ With `notes.vault` set to an Obsidian vault, or any folder with `.md` files, the
 - They write only in `<folder>/Projects/` inside it (`folder` is `Agent-Hub` unless you change it). A note you have edited is added to, never replaced.
 - In the app (Settings) you choose what they may read: nothing, the project notes (`folder` and everything in `also_read`), or all notes, and which providers may do so. What they read goes to that provider.
 
+### Your chats as notes
+
+Off until you switch it on (Settings, "Write my Claude Code, Codex and Hermes chats into my notes"). The hub then writes every chat into your notes, also the ones you have directly in the Claude or Codex app or in the Terminal:
+
+- `<folder>/logs/Chats/`: one note per chat with your questions and the final answers, without the steps in between. `<folder>/logs/Days/`: what you did each day, with links.
+- It looks every two minutes at the logs these programs keep on your Mac. It uses no tokens and changes nothing in those programs. The first run goes back two weeks.
+- Jobs of the hub itself, scripts (`claude -p`, `codex exec`, `hermes -z`) and temporary folders are left out. To leave out Hermes chats with some models, put a part of their names in the settings file: `"notes": {"vault": "...", "leave_out": ["private"]}`.
+- Notes are only added to. If you move or delete one, a new note starts with the next message.
+- Common kinds of keys and passwords are removed, but no filter finds everything. Your chats become plain files in your notes; if the notes are synced or shared, so are they. The hub's note tools do not show `logs` to the agents, but an agent that may read the folder itself can open it.
+
 ## A local model (advanced)
 
 The hub can load a local model for Hermes, keep only one in memory, unload it when idle, and give it small jobs in a team. It does not come with a model or a server. You give it a command of your own:

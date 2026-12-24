@@ -19,6 +19,7 @@ To Hermes the hub looks like ordinary model servers, one per provider. Behind ea
 | `service/sessions.py`, `talk.py` | Hermes chats, approvals inside a chat |
 | `service/team.py`, `compare.py` | teamwork and Compare |
 | `service/gitwork.py` | working copies, save points, merge and undo; also a command |
+| `service/journal.py` | chats in Claude Code, Codex and Hermes as notes |
 | `service/tools.py`, `hub_tools.py` | notes, pictures and advisor, offered to the agents |
 | `service/models.py` | optional local model and pictures |
 | `service/warm.py` | keeps Hermes' instructions, already read by the local model, so new chats start fast |
@@ -35,7 +36,7 @@ There are two keys in `~/.agent-hub/state`. The *client* key lets Hermes chat an
 tests/run.py
 ```
 
-Thirteen suites run at the same time, in under a minute, each with its own hub, home folder and stand-in programs. They use no subscription and do not touch an installed hub. `tests/run.py codex team` runs only those and shows everything.
+Fourteen suites run at the same time, in under a minute, each with its own hub, home folder and stand-in programs. They use no subscription and do not touch an installed hub. `tests/run.py codex team` runs only those and shows everything.
 
 ```bash
 tests/install_check.py
@@ -44,6 +45,14 @@ tests/install_check.py
 Installs into a throwaway home, chats through your real Hermes with a stand-in provider, and removes everything again. It takes about a minute and registers a background service meanwhile. `tests/real/claude.py` uses your own signed-in Claude Code for a few short messages.
 
 Work from this folder, then run `./install.sh` again to put your version in place.
+
+## Make a version
+
+1. Change the number in `VERSION`: the last part for corrections, the middle for something new, the first when people must change their settings.
+2. Describe it at the top of `CHANGELOG.md`, in words a user understands.
+3. Run both tests above, commit, then `git tag -a v1.2.3 -m "Agent Hub 1.2.3"` and push the tag.
+
+The app, `agent-hub status` and the service all read `VERSION`.
 
 ## Windows and Linux
 

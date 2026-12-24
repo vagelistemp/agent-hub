@@ -1,0 +1,36 @@
+# Versions
+
+The newest is on top. To update: `git pull`, then `./install.sh`. Your settings stay.
+
+## 1.3.0 (25 December 2026)
+
+**New**
+- Your chats in Claude Code, Codex and Hermes can be written into your notes (Obsidian or any folder): one note per chat, one per day. No tokens, nothing to install in those programs. Off until you switch it on. [How it works](docs/SETTINGS.md#your-chats-as-notes)
+- Versions: this list, and `agent-hub status` shows the version you have.
+
+## 1.2.0 (25 December 2026)
+
+**New**
+- The app shows the layers of each local model. Mixture-of-experts models have three modes, GPU heavy, Balanced and CPU heavy, to leave more memory for other apps. [Details](docs/SETTINGS.md#gpu-heavy-balanced-cpu-heavy)
+- Apple's own small model on the NPU as a local model for quick questions. Off by default. [Details](docs/SETTINGS.md#apples-own-model-on-the-npu)
+
+**Better**
+- Changing a note or the mode in the models file no longer makes the model read Hermes' instructions again.
+
+## 1.1.0 (25 December 2026)
+
+**New**
+- Local models keep Hermes' instructions on disk, already read, so new chats start much faster. [Details](docs/SETTINGS.md#faster-new-chats)
+
+**Corrected**
+- A chat goes on where it was after Hermes made its title; before, the model had to read all of it again.
+- The guide says what to do when video stutters while a local model works.
+
+## 1.0.0 (23 December 2026)
+
+The first public version, for macOS.
+
+- Claude Code, Codex, Grok and Gemini inside Hermes Agent, with your own subscriptions
+- Team: a plan first, separate copies for each worker, tests, reviews, and merging only when you say so
+- Compare, advisor, one-click setups, and handing over single jobs
+- A menu bar app for approvals, limits, usage and history
