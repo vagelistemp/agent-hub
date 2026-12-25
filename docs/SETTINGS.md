@@ -33,8 +33,8 @@ With `notes.vault` set to an Obsidian vault, or any folder with `.md` files, the
 
 Off until you switch it on (Settings, "Write my Claude Code, Codex and Hermes chats into my notes"). The hub then writes every chat into your notes, also the ones you have directly in the Claude or Codex app or in the Terminal:
 
-- `<folder>/logs/Chats/`: one note per chat with your questions and the final answers, without the steps in between. `<folder>/logs/Days/`: what you did each day, with links.
-- It looks every two minutes at the logs these programs keep on your Mac. It uses no tokens and changes nothing in those programs. The first run goes back two weeks.
+- `<folder>/logs/Chats/`: one note per chat and month, with your questions and the final answers, without the steps in between. `<folder>/logs/Days/`: what you did each day. `<folder>/logs/Projects/`: the same per project. Both link to the chats.
+- It looks every two minutes at the logs these programs keep on your Mac. It uses no tokens and changes nothing in those programs. The first run goes back two weeks. For the whole history of one project, before you switch it on: `cd ~/.agent-hub/program/service && HUB_CONFIG=~/.config/agent-hub/config.json /usr/bin/python3 -c 'import journal; journal.catch_up("FOLDER NAME")'`.
 - Jobs of the hub itself, scripts (`claude -p`, `codex exec`, `hermes -z`) and temporary folders are left out. To leave out Hermes chats with some models, put a part of their names in the settings file: `"notes": {"vault": "...", "leave_out": ["private"]}`.
 - Notes are only added to. If you move or delete one, a new note starts with the next message.
 - Common kinds of keys and passwords are removed, but no filter finds everything. Your chats become plain files in your notes; if the notes are synced or shared, so are they. The hub's note tools do not show `logs` to the agents, but an agent that may read the folder itself can open it.

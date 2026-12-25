@@ -1,4 +1,4 @@
-"""Writes what you did in Claude Code, Codex and Hermes into your notes: one note per chat, one per day.
+"""Writes what you did in Claude Code, Codex and Hermes into your notes: one note per chat and month, one per day, one per project.
 It reads the logs these programs already keep on this Mac, so it needs no tokens and nothing has to be installed in them.
 Notes are only ever added to. They live in the logs folder, which the hub's note tools for the agents leave out."""
 import glob, hashlib
@@ -16,6 +16,9 @@ db.run("create table if not exists journal_seen(id text primary key)")
 SECRET = [(re.compile(p, f), r) for p, f, r in (
     (r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(-----END [A-Z ]*PRIVATE KEY-----|\Z)", re.S, "[key removed]"),
     (r"\b(sk-[\w-]{16,}|AIza[\w-]{30,}|AQ\.[\w-]{20,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|glpat-[\w-]{16,}|xox[abeprs]-[\w-]{10,}|xai-\w{20,}|hf_\w{20,}|AKIA[A-Z0-9]{16}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]*)", 0, "[key removed]"),
+    (r"(?<![\w/.@#-])(?=\S*[A-Z])(?=\S*\d)[A-Za-z0-9_]{3,}[@!#$%^&*][A-Za-z0-9_@!#$%^&*]{2,}(?![\w-]|\.\w)", 0, "[password removed]"),   # Name@1234
+    (r"(?i)\b(pass(?:word|wd|code)|κωδικ[όο]ς?)(\W{1,4}|\s+(?:is|to|είναι)\s+\W{0,2})[`\"'«“][^`\"'»”\s]{5,}[`\"'»”]?", 0, r"\1\2[removed]"),
+    (r"(?i)\b(pass(?:word|wd|code)|κωδικ[όο]ς?)(\s+)(?=\S*\d)(?=\S*[^\w\s.,:;)-])\S{6,}", 0, r"\1\2[removed]"),
     (r"(?i)\b(pass(?:word|wd|code)|secret|token|api[ _-]?key|κωδικ[όο]ς)(\s*(?:is|=|:|είναι)\s*)[\"'`]?[^\s\"'`]{6,}", 0, r"\1\2[removed]"))]
 def clean(t, most):
     """Without keys and passwords, short enough to read, and with nothing that would change the note's own headings."""
@@ -62,36 +65,42 @@ def codex_titles():
     return out
 
 def private(model): return any(x in (model or "").lower() for x in PRIVATE)
-def place(cwd): return "" if not cwd or cwd in (HOME, PROJECTS) or "scratch-workspaces" in cwd else re.sub(r"[^\w .-]+", "-", re.split(r"[\\/]", cwd.rstrip("\\/"))[-1]).strip(" .-")[:60]
+def place(cwd): return "" if not cwd or cwd in (HOME, PROJECTS) or "scratch-workspaces" in cwd else re.sub(r"[^\w .-]+", "-", cwd[len(PROJECTS) + 1:].split("/")[0] if cwd.startswith(PROJECTS + "/") else re.split(r"[\\/]", cwd.rstrip("\\/"))[-1]).strip(" .-")[:60]
 def write(who, key, s, turns):
-    """Adds the turns to the chat's note and names the chat in the note of the day."""
-    new = []
+    """Adds the turns to the chat's note of that month, and one line per day to the notes of the day and of the project."""
+    new, months = [], {}
     for i, t, q, a in turns:
         i = hashlib.sha256(f"{who}:{i}".encode()).hexdigest()[:24]   # a copied chat repeats old turns
         if t >= s["from"] and not db.run("select 1 from journal_seen where id=?", i): new.append((i, t, q, a))
-    if not new: return
-    p = DIR + "/Chats/" + s["note"] + ".md" if s.get("note") else ""
-    if not os.path.exists(p):   # new, or you moved or deleted the note: only what is new goes into another one
-        first = time.strftime("%Y-%m-%d", time.localtime(new[0][1])); title = clean(s.get("title") or next((q for _, _, q, _ in new if q), "") or "Chat", 200).split("\n")[0]
+    for x in sorted(new, key=lambda x: x[1]): months.setdefault(time.strftime("%Y-%m", time.localtime(x[1])), []).append(x)
+    for month, xs in months.items(): add(who, s, month, xs)
+def add(who, s, month, new):
+    p = f"{DIR}/Chats/{s['note']}.md" if s.get("note") else ""; date = lambda t: time.strftime("%Y-%m-%d", time.localtime(t)); where = place(s.get("cwd"))
+    if s.get("month", month) != month or not os.path.exists(p):   # new, a new month, or you moved or deleted the note: only what is new goes into another one
+        first = date(new[0][1]); title = clean(s.get("title") or next((q for _, _, q, _ in new if q), "") or "Chat", 200).split("\n")[0]
         name = re.sub(r"\s+", " ", re.sub(r"[^\w ,()&+.-]+", " ", title)).strip(" .")[:70].strip(" .") or "Chat"; base = f"{first} {name}"; n = 1; p = f"{DIR}/Chats/{base}.md"
         while os.path.exists(p): n += 1; p = f"{DIR}/Chats/{base} {n}.md"
+        before = s.get("note") if s.get("note") and os.path.exists(f"{DIR}/Chats/{s['note']}.md") else ""
         s["note"], s["day"] = os.path.basename(p)[:-3], ""; os.makedirs(os.path.dirname(p), exist_ok=True)
-        with open(p, "x") as f: f.write(f"---\ntool: {WHO[who]}\nproject: {json.dumps(place(s.get('cwd')), ensure_ascii=False)}\nfolder: {json.dumps(s.get('cwd') or '', ensure_ascii=False)}\nstarted: {first}\n---\n\n# {title}\n")
-    out, days = "", []
+        with open(p, "x") as f: f.write(f"---\ntool: {WHO[who]}\nproject: {json.dumps(where, ensure_ascii=False)}\nfolder: {json.dumps(s.get('cwd') or '', ensure_ascii=False)}\nstarted: {first}\n---\n\n# {title}\n" + (f"\nEarlier: [[{before}]]\n" if before else ""))
+    s["month"] = month; out, days = "", []
     for i, t, q, a in new:
-        day = time.strftime("%Y-%m-%d", time.localtime(t))
-        if day != s.get("day"): out += f"\n## {time.strftime('%d %b %Y', time.localtime(t))}\n"; s["day"] = day; days.append((day, t, q))
+        day = date(t)
+        if day != s.get("day"): out += f"\n## {day}\n"; s["day"] = day; days.append((day, t, next((x[2] for x in new if date(x[1]) == day and len(x[2]) > 30), q)))   # not "start" or "go on"
         out += "\n### " + time.strftime("%H:%M", time.localtime(t)) + "\n\n" + ("".join("> " + l + "\n" for l in clean(q, ASK).split("\n")) + "\n" if q else "") + clean(a, ANSWER) + "\n"
     if os.path.islink(p) or not os.path.realpath(p).startswith(DIR + "/"): return
     with open(p, "a") as f: f.write(out)
     for day, t, q in days:
-        d = f"{DIR}/Days/{day}.md"; os.makedirs(os.path.dirname(d), exist_ok=True); old = os.path.exists(d); where = place(s.get("cwd"))
-        line = f"- {time.strftime('%H:%M', time.localtime(t))} · **{WHO[who]}** · [[{s['note']}]]" + (f" · {where}" if where else "") + "\n"
-        text = open(d).read() if old else f"# {day}\n\n"; head, _, rest = text.partition("\n\n"); rows = rest.splitlines(True)
-        if rows and all(re.match(r"- \d\d:\d\d · .*\n", r) for r in rows): text = head + "\n\n" + "".join(sorted(rows + [line], key=lambda r: r[:7]))   # by time, unless you wrote in it
-        else: text += ("" if text.endswith("\n") else "\n") + line
-        with open(d, "w") as f: f.write(text)
+        ask = re.sub(r"[\[\]|`*#>\s]+", " ", clean(q, 400)).strip(); ask = ask if len(ask) < 111 else ask[:110].rsplit(" ", 1)[0] + " …"; link = f"[[{s['note']}#{day}|{re.sub(r'^[0-9-]{10} ', '', s['note'])}]]"; tail = f" · {ask}\n" if ask else "\n"
+        line(f"{DIR}/Days/{day}.md", f"# {day}", f"- {time.strftime('%H:%M', time.localtime(t))} · **{WHO[who]}** · {link}" + (f" · {where}" if where else "") + tail)
+        if where: line(f"{DIR}/Projects/{where}.md", f"# {where}", f"- {time.strftime('%Y-%m-%d %H:%M', time.localtime(t))} · **{WHO[who]}** · {link}" + tail)
     for i, *_ in new: db.run("insert or ignore into journal_seen values(?)", i)
+def line(p, title, new):
+    """One more line in a list, by time; at the end if you wrote in it."""
+    os.makedirs(os.path.dirname(p), exist_ok=True); t = open(p).read() if os.path.exists(p) else title + "\n\n"; head, _, rest = t.partition("\n\n"); rows = rest.splitlines(True)
+    if all(re.match(r"- (\d{4}-\d\d-\d\d )?\d\d:\d\d · .*\n", r) for r in rows): t = head + "\n\n" + "".join(sorted(rows + [new], key=lambda r: r.split(" · ")[0]))
+    else: t += ("" if t.endswith("\n") else "\n") + new
+    with open(p, "w") as f: f.write(t)
 
 def load(key):
     r = db.run("select state from journal where id=?", key); return json.loads(r[0]["state"]) if r else None
@@ -120,6 +129,12 @@ def files(who, pattern, read, start):
         if who == "codex": s["title"] = titles.get(re.sub(r".*(\w{8}-\w{4}-\w{4}-\w{4}-\w{12})\.jsonl$", r"\1", f)) or s.get("title")
         if not s.get("skip"): write(who, f, s, turns)
         keep(f, s)
+def catch_up(folder, since=0):
+    """Brings in the older Claude Code and Codex chats of one project folder. For by hand: best before the journal is switched on, so that everything is in order."""
+    for who, pattern, read in (("claude", HOME + "/.claude/projects/*/*.jsonl", claude), ("codex", HOME + "/.codex/sessions/*/*/*/*.jsonl", codex)):
+        for f in glob.glob(pattern):
+            with open(f, errors="replace") as h: cwd = next((d.get("cwd") or (d.get("payload") or {}).get("cwd") for d in (json.loads(l) for l in h if '"cwd"' in l) if d.get("cwd") or (d.get("payload") or {}).get("cwd")), "")
+            if place(cwd) == folder: keep(f, {"at": 0, "from": since}); files(who, glob.escape(f), read, since)
 def hermes(start):
     p = HOME + "/.hermes/state.db"
     if not os.path.exists(p): return

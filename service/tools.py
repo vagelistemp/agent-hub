@@ -34,7 +34,8 @@ def read(path, a=None):
     try: return open(p, errors="replace").read(60000)
     except OSError: return None
 def project_name(cwd):
-    import usage; return re.sub(r"[^\w .-]+", "-", usage.nice(cwd)).strip(" .-")[:60] or "project"
+    import usage; cwd = PROJECTS + "/" + cwd[len(PROJECTS) + 1:].split("/")[0] if (cwd or "").startswith(PROJECTS + "/") else cwd   # a folder inside a project belongs to it
+    return re.sub(r"[^\w .-]+", "-", usage.nice(cwd)).strip(" .-")[:60] or "project"
 def save(cwd, title, text, add=False):
     """Writes only inside <notes folder>/Projects/<project>/ in the vault. A note the user has changed is added to, not replaced."""
     if not VAULT: return None

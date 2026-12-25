@@ -2,6 +2,16 @@
 
 The newest is on top. To update: `git pull`, then `./install.sh`. Your settings stay.
 
+## 1.3.1 (25 December 2026)
+
+**Safer**
+- Chats as notes: more forms of passwords are recognised and removed, such as `Name@1234`, passwords in quotes, and "the password x7#...". If you used 1.3.0 with this switched on, look through the notes it already made; they are not changed.
+
+**Better**
+- A chat that goes on for months gets a new note every month, with a link to the one before.
+- A page per project lists its chats by day, with what you asked. A folder inside a project counts as that project.
+- The older chats of one project can be brought in. [How](docs/SETTINGS.md#your-chats-as-notes)
+
 ## 1.3.0 (25 December 2026)
 
 **New**
