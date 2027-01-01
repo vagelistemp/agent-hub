@@ -10,6 +10,7 @@ DEFAULT = {
     "local": {"name": "Local model", "command": "", "models_file": "", "mlx_folder": "", "mlx_port": 8000, "port": 8001,
               "modes": {"gpu": 40, "balanced": 70, "cpu": 100},           # percent of the layers with their experts on the CPU
               "apple": False, "apple_command": "/usr/bin/fm", "apple_port": 8002,
+              "titles": {},                                                # names and a few words for the app, per model
               "splash": {}, "splash_command": "", "splash_port": 8003, "splash_cache": "6G"},
     "pictures": {"name": "Pictures", "command": ""},
 }

@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hmac, http.client, json, select, signal, socket, subprocess, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from core import *
-import catalog, journal, models, sessions, tools, usage
+import catalog, journal, models, sessions, speed, tools, usage
 from models import board, Busy, make_picture
 from warm import warm
 board.prepare = warm.prepare
@@ -101,6 +101,24 @@ class H(BaseHTTPRequestHandler):
             log("split", b["name"], b["mode"]); bump()
             if board.model == b["name"] and not board.active: later(board.load, b["name"])   # while it writes, the next request takes the change
             return ok()
+        if p == "engine":
+            if b.get("name") not in models.everything(): return s.fail(404, "unknown model")
+            try: models.choose(b["name"], b.get("engine"))
+            except ValueError as e: return s.fail(400, str(e))
+            log("engine", b["name"], b["engine"])
+            if board.model == b["name"] and not board.active and board.old(b["name"]): later(board.load, b["name"])   # while it writes, the next request takes the change
+            return ok()
+        if p == "speed":
+            if b.get("name") not in models.everything(): return s.fail(404, "unknown model")
+            try: speed.start(b["name"], PORT)
+            except Busy as e: return s.fail(409, str(e))
+            return ok()
+        if p == "chat":   # the engine's own chat page, with this model loaded
+            if b.get("name") not in models.chat_models(): return s.fail(404, "this model has no chat page")
+            if board.active or board.switching: return s.fail(409, "The local model is busy. Try again when it is finished.")
+            try: board.load(b["name"])
+            except (Busy, subprocess.TimeoutExpired) as e: return s.fail(503, str(e))
+            return ok(url=f"http://127.0.0.1:{board.port()}/")
         if p == "setup":
             if b.get("name") not in list(catalog.SETUPS) + ["undo"]: return s.fail(400, "unknown setup")
             catalog.apply_setup(b["name"]); return ok()

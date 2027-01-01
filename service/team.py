@@ -139,7 +139,7 @@ def turn(live, job, lead, text, raw, emit, past="", images=()):
         if not other: return say(f"{NAMES[lead]} cannot lead right now: {why}.")
         say(f"*{why}. {NAMES[other]} leads this time.*\n\n"); lead = job.agent = other; db.run("update jobs set agent=? where id=?", other, job.id)
     team = crew(lead); who = "\n".join(f'- "{a}": {catalog.GOOD_AT[a]}' for a in team)
-    if not team: return say("No provider is switched on for teamwork. Choose them in the Agent Hub menu, under Models.")
+    if not team: return say("No provider is switched on for teamwork. Choose them in the Agent Hub menu, under Agents.")
     away = [f"{NAMES[a]}: {limits.blocked(a)}" for a in CLOUD if settings.pick(a, "team")["use"] and not free(a)]
     others = [a for a in team if a not in (lead, "local")]
     for again in (True, False):   # a second round only after moving into a project the user meant

@@ -1,5 +1,5 @@
 """The local models: one in memory at a time, unloaded when idle. Also makes pictures, which need the memory for themselves."""
-import glob, http.client, shutil, subprocess
+import contextlib, glob, http.client, shutil, subprocess
 from core import *
 import apple, split, splash
 
@@ -18,14 +18,52 @@ def mlx_models():
     try: return sorted(n for n in os.listdir(MLX) if os.path.exists(f"{MLX}/{n}/config.json"))
     except OSError: return []
 def everything(): return mlx_models() + chat_models() + ([apple.NAME] if apple.available() else [])
+
+# ---- which program runs a model
+ENGINES = {"splash": "Splash", "llama": "llama.cpp", "mlx": "MLX", "npu": "Apple"}
+def words(model):
+    """Its name and a few words for the app, from "titles" in the settings file."""
+    t = config.C["local"]["titles"]; t = t.get(model) if isinstance(t, dict) else None
+    l = [str(x) for x in t] if isinstance(t, list) else [t] if isinstance(t, str) else ["Apple's model", "Quick questions, on the NPU"] if model == apple.NAME else []
+    return (l + ["", ""])[0] or model, (l + ["", ""])[1]
+def title(model): return words(model)[0]
+_force = {}   # only while a speed test runs
+def engines(model):
+    """The engines that can run it. With two, the first is the faster one and the other its backup."""
+    if model == apple.NAME: return ["npu"]
+    if model in mlx_models(): return ["mlx"]
+    return [e for e, l in (("splash", splash.names()), ("llama", file_models())) if model in l]
+def choice(model):
+    if model in _force: return _force[model]
+    c = settings["engines"].get(model, "auto"); return c if c in engines(model) else "auto"
+def engine(model):
+    """The engine for the next start."""
+    l, c = engines(model), choice(model)
+    if c != "auto": return c
+    return "llama" if len(l) > 1 and splash.resting(model) else l[0] if l else ""
+@contextlib.contextmanager
+def forced(model, e):
+    _force[model] = e
+    try: yield
+    finally: _force.pop(model, None)
+def choose(model, e):
+    if e != "auto" and e not in engines(model): raise ValueError(f"{title(model)} cannot run on that engine")
+    splash.failed.pop(model, None); settings.update({"engines": dict(settings["engines"], **{model: e})})
+
 def about(model):
     """Where the model runs, for the menu."""
+    import speed
+    on = board.engine if board.model == model else engine(model); e = engines(model); rest = splash.failed.get(model, 0) + splash.REST
+    more = {"title": title(model), "about": words(model)[1], "engines": e, "choice": choice(model), "engine": on, "speeds": speed.of(model), "page": on in ("splash", "llama"),
+            "backup_until": rest if on == "llama" and len(e) > 1 and choice(model) == "auto" and rest > time.time() else None}
+    return dict(where(model, on), **more)
+def where(model, on):
     if model == apple.NAME: return {"runs": "npu"}
     if model in mlx_models():
         try: c = json.load(open(f"{MLX}/{model}/config.json"))
         except (OSError, ValueError): c = {}
         return {"runs": "gpu", "layers": (c.get("text_config") or c).get("num_hidden_layers") or 0}
-    if board.engine == "splash" if board.model == model else splash.wanted(model) or model not in file_models(): return dict(split.info(model), runs="splash", can_split=False, split="", later=False)
+    if on == "splash": return dict(split.info(model), runs="splash", can_split=False, split="", later=False)
     return dict(split.info(model), runs="gguf", later=board.model == model and board.split != split.on_cpu(model))
 def tool_env(**more): return dict({k: v for k, v in os.environ.items() if not k.startswith("HUB_")}, PATH=PATH, **more)
 def ai(*args, ini=None):
@@ -42,7 +80,7 @@ def size_gb(model):
     if model == apple.NAME: return 2.0
     try:
         if model in mlx_models(): return sum(os.path.getsize(f"{MLX}/{model}/{f}") for f in os.listdir(f"{MLX}/{model}")) / 1e9 + 1.0
-        if model in file_models(): m = re.search(r"^\[" + re.escape(model) + r"\][^\[]*?^model\s*=\s*(\S.*)$", open(INI).read(), re.M | re.S); f = os.path.expanduser(m.group(1).strip()) if m else ""
+        if model in file_models(): m = re.search(r"^\[" + re.escape(model) + r"\][^\[]*?^model[ \t]*=[ \t]*(\S[^\n]*)$", open(INI).read(), re.M | re.S); f = os.path.expanduser(m.group(1).strip()) if m else ""
         else: f = splash.file(model)
         parts = glob.glob(re.sub(r"-00001-of-", "-*-of-", glob.escape(f))) if f else []
         return sum(map(os.path.getsize, parts)) / 1e9 + 1.0 if parts else 0
@@ -60,7 +98,7 @@ class Busy(Exception): pass
 
 class Board:
     """Requests for the loaded model share it; a request for another model waits for them to finish."""
-    def __init__(s): s.cv, s.model, s.active, s.switching, s.used, s.picture = threading.Condition(), None, 0, False, time.time(), False; s.starts, s.prepare, s.split = 0, lambda: None, 0; s.engine = ""
+    def __init__(s): s.cv, s.model, s.active, s.switching, s.used, s.picture = threading.Condition(), None, 0, False, time.time(), False; s.starts, s.prepare, s.split = 0, lambda: None, 0; s.engine = s.choice = ""; s.seen = None
     def port(s): return MAIN_PORT if s.model in mlx_models() else splash.PORT if s.engine == "splash" else CHAT_PORT
     def ready(s):
         if s.model is None: return False
@@ -78,42 +116,55 @@ class Board:
             s.switching = True
         bump()
         try:
-            rests = s.engine == "splash" and model in file_models() and not splash.wanted(model)   # Splash gave an error: on to the backup
-            if s.model != model or rests or (s.engine != "splash" and s.split != split.on_cpu(model)) or not s.ready(): s.switch(model)
+            if s.model != model or s.old(model) or not s.ready(): s.switch(model)
         except BaseException:
             with s.cv: s.model, s.switching = None, False; s.cv.notify_all()
             bump(); raise
         with s.cv: s.active, s.switching, s.used = 1, False, time.time(); s.cv.notify_all()
         bump()
+    def old(s, model):
+        """Loaded, but not in the way it is now wanted. A backup stays until the model is next loaded, so a chat is not interrupted to try Splash again."""
+        if s.engine == "llama" and s.split != split.on_cpu(model): return True
+        return s.engine != engine(model) and (s.choice != choice(model) or s.engine == "splash")
     def release(s):
         with s.cv: s.active -= 1; s.used = time.time(); s.cv.notify_all()
         bump()
     def switch(s, model):
         if picture_running(): raise Busy("A picture is being made. Try again when it is finished.")
-        s.check_llama_chat(); t = time.time(); log("loading", model); apple.stop(); splash.stop(); s.engine = ""; code, out = ai("status")
+        s.check_pages(); t = time.time(); log("loading", model); apple.stop(); splash.stop(); s.engine, s.choice, s.seen = "", choice(model), None; want = engine(model); code, out = ai("status")
         if out != "no model running":
             code, out = ai("stop")
             if code: raise Busy("The previous model did not stop: " + out)
         if model == apple.NAME:
             if not apple.start(): raise Busy("Apple's model did not start. Is Apple Intelligence switched on in System Settings?")
-            s.model, s.split = model, 0; log(model, "ready"); return
-        only = model not in file_models() and model not in mlx_models()
-        if only or splash.wanted(model):
+            s.model, s.split, s.engine = model, 0, want; log(model, "ready"); return
+        if want == "splash":
             s.starts += 1; why = splash.start(model)
             if not why: s.model, s.split, s.engine = model, 0, "splash"; log(model, "ready on Splash after", round(time.time() - t), "s"); return
-            if only: raise Busy(f"{model} did not start. It may need more free memory: close big apps and try again. Splash says: {why}")
+            if s.choice != "auto" or engines(model) == ["splash"]: raise Busy(f"{title(model)} did not start on Splash. It may need more free memory: close big apps and try again." + (" Or set its engine to Automatic, which has a backup." if len(engines(model)) > 1 else "") + f" Splash says: {why}")
             splash.give_up(model, why); t = time.time()
         s.starts += 1; s.prepare(); s.split = split.on_cpu(model)
         code, out = ai("start", "main") if model in mlx_models() else ai("start", model, ini=INI)
         if code: ai("stop"); raise Busy(f"{model} did not start: {out}")
-        s.model = model; log(model, "ready after", round(time.time() - t), "s")
-    def check_llama_chat(s):
-        """Do not cut off an answer being written in the Llama Chat page."""
+        s.model, s.engine = model, "mlx" if model in mlx_models() else "llama"; log(model, "ready after", round(time.time() - t), "s")
+    def page_use(s):
+        """Changes whenever a chat page, which does not go through the hub, uses the loaded model."""
+        if s.engine == "splash": r = splash.status().get("requests") or {}; return r.get("submitted")
+        if s.engine == "llama": return [x.get("id_task") for x in get(CHAT_PORT, "/slots?model=" + s.model) or []]
+    def check_pages(s):
+        """Do not cut off an answer being written in a chat page."""
+        for i in range(6):   # an answer that was just stopped needs a moment to end
+            if s.engine != "splash" or not splash.status().get("active_requests"): break
+            if i < 5: time.sleep(1)
+        else: raise Busy("The chat page is writing an answer. Try again when it is finished.")
         for m in (get(CHAT_PORT, "/models") or {}).get("data", []) if AI else []:
             if m.get("status", {}).get("value") == "loaded" and any(x.get("is_processing") for x in get(CHAT_PORT, "/slots?model=" + m["id"]) or []):
-                raise Busy("The local chat page is writing an answer. Try again when it is finished.")
+                raise Busy("The chat page is writing an answer. Try again when it is finished.")
     def load(s, model): s.acquire(model); s.release()
     def unload(s, force=False):
+        if not force and s.model and not s.active and not s.switching:
+            now = s.page_use()
+            if now != s.seen: s.seen, s.used = now, time.time()
         with s.cv:
             if s.model is None or s.switching or (not force and (s.active or time.time() - s.used < settings["idle_min"] * 60)): return
             s.switching = True
@@ -136,7 +187,7 @@ class Board:
         bump()
         try:
             if picture_running(): raise Busy("A picture is already being made. Try again when it is finished.")
-            s.check_llama_chat(); apple.stop(); splash.stop()
+            s.check_pages(); apple.stop(); splash.stop()
             if ai("status")[1] != "no model running":
                 code, out = ai("stop")
                 if code: raise Busy("The local model did not stop: " + out)

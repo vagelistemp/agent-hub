@@ -55,7 +55,7 @@ What it adds: a background service (starts at login), the app in `~/Applications
 3. Reply **go**. Each task runs in its own copy of the project; tests run if there are any; another model reviews.
 4. For a new idea, a project folder is made in `~/Projects` and the result is simply there. For an existing project, look at the result and reply **merge**, or say what to change.
 
-Who takes part is up to you: menu bar app, Models, Team. Claude and Codex are on at first, Grok and Gemini are off. One provider alone works too; then it also reviews its own work.
+Who takes part is up to you: menu bar app, Agents, then a provider, then Team. Claude and Codex are on at first, Grok and Gemini are off. One provider alone works too; then it also reviews its own work.
 
 A folder that is not a git project yet becomes one when you say go. Passwords, keys and build folders are left out of it.
 
@@ -65,11 +65,11 @@ A folder that is not a git project yet becomes one when you say go. Passwords, k
 
 | Page | What it is for |
 |---|---|
-| Now | questions waiting for you, running work, limits, modes, bypass permissions |
-| Models | who is on, who gives advice, who leads and reviews a team, one-click setups |
-| Usage | tokens per day, model and project |
-| History | finished work and what it changed |
-| Settings | what each provider may do, notes, limits, start at login |
+| Home | questions waiting for you, running work, who is on, limits, bypass permissions |
+| Models | only with a [local model](docs/SETTINGS.md#a-local-model-advanced): its engine, GPU and CPU, a speed test, its chat page |
+| Agents | one card per provider: model, effort, advice and what it may do, for single jobs, Team and Compare. Also quick setups, and who leads and reviews a team |
+| Activity | tokens per day, model and project; finished work and what it changed |
+| Settings (the gear) | permissions, limits, notes, start at login |
 
 **Commands**
 
@@ -85,7 +85,7 @@ A folder that is not a git project yet becomes one when you say go. Passwords, k
 
 By default reading files in the project is silent; changes and commands are asked. You can set each provider to *Plan only*, *Ask me* or *Edit freely, ask for commands*.
 
-**Bypass permissions** (off until you switch it on, page Now) lets ordinary commands, edits inside the project and web reading run without asking. These are asked even then:
+**Bypass permissions** (off until you switch it on, page Home) lets ordinary commands, edits inside the project and web reading run without asking. These are asked even then:
 
 - deleting, changing file permissions, and stopping programs
 - pushing, publishing, and rewriting git history

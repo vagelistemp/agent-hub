@@ -11,6 +11,11 @@ def read(t):
 class S(BaseHTTPRequestHandler):
     def log_message(s, *a): pass
     def out(s, d, c=200): d = json.dumps(d).encode(); s.send_response(c); s.send_header("Content-Type", "application/json"); s.send_header("Content-Length", str(len(d))); s.end_headers(); s.wfile.write(d)
+    def stream(s, pause):
+        """Twenty-five words, one at a time, then how many were read and written."""
+        s.send_response(200); s.send_header("Content-Type", "text/event-stream"); s.send_header("Connection", "close"); s.end_headers(); s.close_connection = True
+        for i in range(25): s.wfile.write(b'data: {"choices": [{"delta": {"content": "word "}}]}\n\n'); s.wfile.flush(); time.sleep(pause)
+        s.wfile.write(b'data: {"choices": [], "usage": {"prompt_tokens": 1500, "completion_tokens": 25}}\n\ndata: [DONE]\n\n')
     def do_GET(s): s.out([] if s.path.startswith("/slots") else {"data": [{"id": "tiny", "status": {"value": "loaded"}, "moe": re.findall(r"^n-cpu-moe = (\d+)", INI, re.M)}]})
     def do_POST(s):
         global slot
@@ -21,6 +26,7 @@ class S(BaseHTTPRequestHandler):
         if s.path == "/completion": return s.out({"read": read(b["prompt"])})
         if "action=save" in s.path: json.dump(slot, open(f"{DIR}/{b['filename']}", "w")); return s.out({})
         if "action=restore" in s.path: slot = json.load(open(f"{DIR}/{b['filename']}")); return s.out({})
+        if b.get("stream"): return s.stream(.03)
         s.out({"choices": [{"message": {"content": str(read(words(b)))}}]})
 a = sys.argv[1]
 if a == "serve":

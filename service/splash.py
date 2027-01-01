@@ -9,7 +9,7 @@ failed = {}   # model -> when it last went wrong; the backup answers for REST se
 
 def exe(): return config.path(L["splash_command"]) or shutil.which("splash", path=config.PATH) or ""
 def names(): return [n for n, m in MODELS.items() if isinstance(m, dict) and m.get("model")] if os.path.exists(exe()) else []
-def wanted(model): return model in names() and time.time() - failed.get(model, -REST) >= REST
+def resting(model): return time.time() - failed.get(model, -REST) < REST
 def give_up(model, why): failed[model] = time.time(); log("Splash rests for", model, "for", REST // 60, "minutes:", str(why)[:300])
 def file(model):
     """The model's file on this Mac, or nothing when it is a name on Hugging Face."""
@@ -32,6 +32,10 @@ def get(path):
 def ready(model):
     try: return get("/ready")[0] == 200 and any(m.get("id") == model for m in json.loads(get("/v1/models")[1]).get("data", []))
     except ValueError: return False
+def status():
+    """What Splash is doing, also for its chat page, which does not go through the hub."""
+    try: d = json.loads(get("/status")[1]); return d if isinstance(d, dict) else {}
+    except ValueError: return {}
 def start(model):
     """Returns nothing when it is ready, else what went wrong."""
     stop()

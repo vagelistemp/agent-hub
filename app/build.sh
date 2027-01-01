@@ -27,7 +27,7 @@ cat > "$C/Info.plist" <<P
 <key>LSUIElement</key><true/>
 </dict></plist>
 P
-nice swiftc -O -parse-as-library -target "$(uname -m)-apple-macosx14.0" Model.swift Views.swift -o "$C/MacOS/AIHub"
+nice swiftc -O -parse-as-library -target "$(uname -m)-apple-macosx14.0" Model.swift Views.swift Pages.swift -o "$C/MacOS/AIHub"
 codesign --force --sign - "$APP" 2>/dev/null; codesign --verify "$APP"
 echo "built $APP"
 if [ "${1:-}" = install ]; then d="${APP_DIR:-$HOME/Applications}"; mkdir -p "$d"; rm -rf "$d/Agent Hub.app"; cp -R "$APP" "$d/"; echo "installed in $d"; fi

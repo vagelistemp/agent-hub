@@ -67,7 +67,7 @@ def turn(live, job, past, raw, images, emit):
     catalog.recheck(*CLOUD); who = crew()
     off = [f"{NAMES[a]}: {limits.blocked(a)}" for a in CLOUD if settings.pick(a, "compare")["use"] and limits.blocked(a)]
     if off: say("Not taking part now: " + "; ".join(off) + ".\n\n")
-    if not who: return say("Nobody is switched on for comparing. Choose them in the Agent Hub menu, under Models > Compare.")
+    if not who: return say("Nobody is switched on for comparing. Choose them in the Agent Hub menu, under Agents.")
     say("Asking " + ", ".join(title(a) for a in who) + ".\n\n"); job.say("asking " + ", ".join(NAMES[a] for a in who))
     project = live.cwd != STATE + "/empty"
     before = f"<context>\nEarlier in this chat (answers of several AIs):\n\n{past}\n</context>\n\n" if past else ""

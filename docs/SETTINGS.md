@@ -61,6 +61,18 @@ Then add the hub as a provider in Hermes, with the name `this-mac`, which Team u
 hermes config set providers.this-mac '{"name": "This Mac", "base_url": "http://127.0.0.1:8010/v1", "model": "NAME", "models": {"NAME": {"context_length": 65536}}}'
 ```
 
+### In the app
+
+Each local model has a row on the page Models. Click it to choose its engine, divide it between GPU and CPU, wake it, or open the chat page of its server in your browser. An answer being written there is not cut off, and the model stays awake while you use the page.
+
+- **Engine.** A model that both Splash and your own server can run has three choices. *Automatic* uses Splash, with the other as backup. *Splash* never uses the backup and shows a message instead. *llama.cpp* is your own server.
+- **Test speed** measures how fast the model reads and writes, on every engine it can use. It takes about a minute, needs the model for itself, and puts the earlier model back afterwards.
+- **Names.** To show a friendlier name and a few words, add them inside `"local"`. Hermes keeps using the short name:
+
+```json
+"titles": {"qwen4": ["Qwen 4", "Everyday work, tools and code"]}
+```
+
 ### Faster new chats
 
 Hermes sends about 10,000 tokens of instructions with every new chat, and a local model on a small Mac can need a minute or two to read them. The hub can let the model read them once and keep the result on disk. Add one line to the `[*]` section of `models_file`, with a full path (`~` does not work there):
@@ -79,7 +91,7 @@ slot-save-path = /Users/you/.agent-hub/state/prompts
 
 ### GPU heavy, Balanced, CPU heavy
 
-For mixture-of-experts models the app shows the layers of each model (Models, "Local models: GPU and CPU") and three modes. They set how many layers keep their experts, the heavy part, on the processor (CPU) instead of the graphics chip (GPU): 40%, 70% or 100%.
+For mixture-of-experts models the app shows the layers of each model (Models, click one) and three modes. They set how many layers keep their experts, the heavy part, on the processor (CPU) instead of the graphics chip (GPU): 40%, 70% or 100%.
 
 - What the GPU uses is locked in memory. The CPU's part is read from the model file, so macOS can take that memory back for other apps (with `load-mode = mmap`).
 - One 16 GB M5 MacBook Air, a 12 GB model with 40 layers (yours will differ):
@@ -135,7 +147,7 @@ Each model can have more entries:
 | `sampling` | for example `{"temperature": 1.0, "top_k": 20}` |
 | `more` | a list of other options for `splash serve` |
 
-- **Backup:** if the same name is also in `models_file`, that model answers when Splash does not start or gives an error, for 30 minutes. Without one you get a message with the reason.
+- **Backup:** if the same name is also in `models_file`, that model answers when Splash does not start or gives an error, for 30 minutes. Without one you get a message with the reason. In the app you can also choose one of the two yourself.
 - The hub keeps one local model in memory at a time, so Splash never runs beside another one. GPU heavy, Balanced and CPU heavy do not apply to it.
 - Splash keeps recent chats on disk so they open fast: encrypted, in `~/.agent-hub/splash-cache`, at most 6 GB. Another size: `"splash_cache": "2G"`, or `"0"` for none. You can delete the folder while no model is loaded.
 - Pictures cannot be sent to the model through the hub's Splash.

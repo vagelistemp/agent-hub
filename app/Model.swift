@@ -2,7 +2,12 @@ import SwiftUI
 import ServiceManagement
 @preconcurrency import UserNotifications
 
-struct ModelInfo: Codable, Identifiable { let name: String; let gb: Double; var runs, split: String?; var layers, cpu: Int?; var can_split, later: Bool?; var id: String { name } }
+struct ModelInfo: Codable, Identifiable { let name: String; let gb: Double; var runs, split: String?; var layers, cpu: Int?; var can_split, later, page: Bool?
+    var title, about, choice, engine: String?; var engines: [String]?; var speeds: [String: Speed]?; var backup_until: Double?
+    var id: String { name }; var label: String { title ?? name }
+}
+struct Speed: Codable { let write, at: Double; let read: Int; let battery: Bool }
+let engineNames = ["splash": "Splash", "llama": "llama.cpp", "mlx": "MLX", "npu": "Apple's own engine"]
 struct Mem: Codable { let percent: Int?; let free_gb: Double?; let total_gb: Int? }
 struct Pick: Codable, Equatable { var use = true, model = "", effort = "", advisor_on = false, advisor = "", advisor_effort = "" }
 struct AnyPick: Codable, Equatable {}   // only whether there is something to go back to
@@ -39,7 +44,7 @@ struct History: Codable { let jobs: [Past] }
 
 let cloud = ["claude", "codex", "grok", "gemini"]
 let effortNames = ["": "Automatic", "none": "None", "minimal": "Minimal", "low": "Low", "medium": "Medium", "high": "High", "xhigh": "Extra high", "max": "Max", "ultra": "Ultra"]
-@MainActor var names = ["claude": "Claude", "codex": "Codex", "grok": "Grok", "gemini": "Gemini", "local": "Local model", "image": "Pictures", "team": "Team", "compare": "Compare"]
+@MainActor var names = ["claude": "Claude", "codex": "Codex", "grok": "Grok", "gemini": "Gemini", "local": "Local model", "image": "Pictures", "team": "Team", "compare": "Compare", "speed": "Speed test"]
 let modeNames = [("plan", "Plan only"), ("ask", "Ask me"), ("edits", "Edit freely, ask for commands")]
 /// The same settings file the service reads (see service/config.py). Only what is needed to find the service.
 struct Config {
@@ -137,6 +142,15 @@ struct Notes: Codable { let vault, folder: String }
     func open(_ path: String) { NSWorkspace.shared.open(URL(fileURLWithPath: path)) }
     func openApp(_ name: String) { NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: "/Applications/\(name).app"), configuration: .init()) { _, e in if e != nil { Task { @MainActor in self.message = "\(name) could not be opened." } } } }
     func shell(_ exe: String, _ args: [String]) { let p = Process(); p.executableURL = URL(fileURLWithPath: exe); p.arguments = args; try? p.run() }
+    /// Loads the model and opens the chat page of the engine it runs on.
+    func chat(_ m: ModelInfo) {
+        message = "Starting the chat page with \(m.label)..."
+        Task {
+            var r = request("/hub/chat", ["name": m.name]); r.timeoutInterval = 400
+            guard let (d, _) = try? await URLSession.shared.data(for: r), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { message = "The hub is not answering."; return }
+            if let u = (o["url"] as? String).flatMap(URL.init) { message = nil; NSWorkspace.shared.open(u) } else { message = (o["error"] as? [String: Any])?["message"] as? String ?? "The chat page did not start." }
+        }
+    }
 }
 func when(_ t: Double) -> String { let d = Date(timeIntervalSince1970: t); return d.formatted(Calendar.current.isDateInToday(d) ? .dateTime.hour().minute() : .dateTime.weekday(.abbreviated).hour().minute()) }
 func short(_ n: Int) -> String { n < 1000 ? "\(n)" : n < 1_000_000 ? String(format: n < 10_000 ? "%.1fK" : "%.0fK", Double(n) / 1e3) : String(format: "%.1fM", Double(n) / 1e6) }

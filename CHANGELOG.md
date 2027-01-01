@@ -2,6 +2,18 @@
 
 The newest is on top. To update: `git pull`, then `./install.sh`. Your settings stay.
 
+## 1.5.0 (1 January 2027)
+
+**New**
+- A clearer app. Four pages, Home, Models, Agents and Activity, with the settings behind the gear. Each provider and model is one row, and its details open with a click. Nothing was removed.
+- Choose the engine of a local model: Automatic, Splash or llama.cpp, where it can run on both. [Details](docs/SETTINGS.md#in-the-app)
+- Test speed: measures a local model on every engine it can use, on your own Mac.
+- Open the chat page of a local model from the app. Another request no longer cuts off an answer being written in the chat page of Splash.
+- Friendlier names for local models, with `titles`.
+
+**Corrected**
+- The size of local models in the models file was read as 0, so the app did not warn when memory was short. It now warns when little memory is free.
+
 ## 1.4.0 (1 January 2027)
 
 **New**
