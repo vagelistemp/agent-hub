@@ -53,7 +53,7 @@ class H(BaseHTTPRequestHandler):
         u = urllib.parse.urlsplit(s.path); q = dict(urllib.parse.parse_qsl(u.query)); p = u.path
         if not s.allowed((CONTROL_KEY,) if p.startswith("/hub/") else None): return
         try:
-            if p == "/v1/models": s.reply(200, {"object": "list", "data": [{"id": n, "object": "model", "owned_by": "this-mac", "context_length": 64000 if n in models.mlx_models() else 65536} for n in models.everything()]})
+            if p == "/v1/models": s.reply(200, {"object": "list", "data": [{"id": n, "object": "model", "owned_by": "this-mac", "context_length": 64000 if n in models.mlx_models() else models.splash.context(n) if n not in models.file_models() else 65536} for n in models.everything()]})
             elif p == "/agents/v1/models": s.reply(200, {"object": "list", "data": [{"id": n, "object": "model", "owned_by": "ai-hub", "context_length": 1000000} for n in sessions.all_models()]})
             elif re.fullmatch(r"/agents/(claude|codex|grok|gemini|together)/v1/models", p): s.reply(200, {"object": "list", "data": sessions.described(p.split("/")[2])})
             elif p == "/health": s.reply(200, {"status": "ok", "loaded": board.model, "active": board.active})
@@ -168,12 +168,13 @@ class H(BaseHTTPRequestHandler):
             try: return models.apple.reply(s, raw)
             except (OSError, ValueError, http.client.HTTPException) as e: log("connection ended", model, repr(e)); s.close_connection = True; return
             finally: board.release()
-        c = http.client.HTTPConnection("127.0.0.1", models.MAIN_PORT if model in models.mlx_models() else models.CHAT_PORT, timeout=1800); started = False
-        keep = path.endswith("/chat/completions") and model in models.chat_models(); aside = None
+        c = http.client.HTTPConnection("127.0.0.1", board.port(), timeout=1800); started = False; fast = board.engine == "splash"
+        keep = path.endswith("/chat/completions") and model in models.chat_models() and not fast; aside = None
         if keep: warm.lock.acquire()
         try:
             if keep: aside = warm.before(model, raw, board.starts)
             c.request("POST", path, raw, {"Content-Type": "application/json"}); r = c.getresponse()
+            if fast and r.status >= 500: models.splash.give_up(model, f"answered {r.status}")   # the next try goes to the backup
             started = True; s.close_connection = True
             s.send_response(r.status); s.send_header("Content-Type", r.getheader("Content-Type", "application/json")); s.send_header("Connection", "close"); s.end_headers()
             while True:
@@ -182,6 +183,7 @@ class H(BaseHTTPRequestHandler):
                 s.wfile.write(x); s.wfile.flush()
         except (OSError, http.client.HTTPException) as e:
             log("connection ended", model, repr(e)); s.close_connection = True
+            if fast and not started: models.splash.give_up(model, repr(e))
             if not started: s.fail(502, f"{model} stopped answering: {e!r}")
         finally:
             c.close()
@@ -204,6 +206,7 @@ def quit_(*_):
     threading.Thread(target=go, daemon=True).start()
 
 if __name__ == "__main__":
+    models.splash.stop()   # one that a crash left behind
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), H); srv.daemon_threads = True
     signal.signal(signal.SIGTERM, quit_); signal.signal(signal.SIGINT, quit_)
     threading.Thread(target=catalog.refresh, daemon=True).start(); threading.Thread(target=sweeper, daemon=True).start(); log("ready on", PORT, models.everything()); srv.serve_forever()

@@ -94,6 +94,53 @@ For mixture-of-experts models the app shows the layers of each model (Models, "L
 - The mode is written as `n-cpu-moe` in the model's own section of `models_file`. Nothing changes until you pick one. Other models only show their layers.
 - Other percentages, for example for a Mac with more memory: `"modes": {"gpu": 0, "balanced": 50, "cpu": 100}` inside `"local"`.
 
+### Splash, a faster engine
+
+[Splash](https://github.com/incoai/splash) is a separate, free program (Apache 2.0) that runs some models much faster on Apple silicon. It needs an M3 or newer and macOS 26.4 or newer, and only knows certain model families, such as Qwen 4, Qwen 3.8, Muse Glimmer and Inkling 2; its own page has the list. The hub starts and stops it for you. No other local model is needed.
+
+Why it is faster:
+- **It guesses ahead.** A small helper model proposes the next few words and the big model checks them together. The helper changes the speed, not what the model is likely to say.
+- **It keeps only the needed parts of a mixture-of-experts model in memory** and reads the others from the SSD when a word needs them.
+
+On one 16 GB M5 MacBook Air, with the same 2-bit Qwen4-35B-A3B file (yours will differ):
+
+| | llama.cpp | Splash |
+|---|---|---|
+| Writing code | 19 tokens/s | 98 tokens/s |
+| Writing a story | 23 tokens/s | 55 tokens/s |
+| First word after 7,000 tokens | 27 s | 5 s |
+
+To set it up:
+
+1. `brew install incoai/tap/splash`
+2. Run the model once by hand, which also downloads it with its helper (many GB): `splash serve --model unsloth/Qwen4-35B-A3B-GGUF:UD-Q2_K_XL`. Try it, then stop it with Ctrl+C.
+3. Add the model inside `"local"` in the settings file, under the name you want to see, and run `agent-hub restart`:
+
+```json
+"splash": {
+  "qwen4": {"model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q2_K_XL"}
+}
+```
+
+4. Add that name to the models of `this-mac` in Hermes, as above.
+
+Each model can have more entries:
+
+| Entry | Meaning |
+|---|---|
+| `model` | a name on Hugging Face, or the full path of a file you have (the first one, if it is split) |
+| `draft` | the helper model. With a file of your own this is the folder of the helper, for example `incoai/Qwen4-35B-A3B-DFlash2` downloaded from Hugging Face |
+| `context` | 65536 unless you change it, which is also the least Hermes accepts |
+| `effort` | how long it thinks when Hermes does not say: `low`, `medium`, `high` |
+| `sampling` | for example `{"temperature": 1.0, "top_k": 20}` |
+| `more` | a list of other options for `splash serve` |
+
+- **Backup:** if the same name is also in `models_file`, that model answers when Splash does not start or gives an error, for 30 minutes. Without one you get a message with the reason.
+- The hub keeps one local model in memory at a time, so Splash never runs beside another one. GPU heavy, Balanced and CPU heavy do not apply to it.
+- Splash keeps recent chats on disk so they open fast: encrypted, in `~/.agent-hub/splash-cache`, at most 6 GB. Another size: `"splash_cache": "2G"`, or `"0"` for none. You can delete the folder while no model is loaded.
+- Pictures cannot be sent to the model through the hub's Splash.
+- If port 8003 is taken, set `"splash_port"`. Messages from Splash are in `~/.agent-hub/logs/splash.log`.
+
 ### Apple's own model on the NPU
 
 Recent versions of macOS come with a small model and the command `fm`. On an M5 it wrote about 60 tokens a second while the GPU stayed idle, so it suits quick questions and short texts while the Mac is busy with something else. It works without any other local model:

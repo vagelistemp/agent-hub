@@ -24,6 +24,7 @@ To Hermes the hub looks like ordinary model servers, one per provider. Behind ea
 | `service/models.py` | optional local model and pictures |
 | `service/warm.py` | keeps Hermes' instructions, already read by the local model, so new chats start fast |
 | `service/split.py` | how a local model is divided between GPU and CPU |
+| `service/splash.py` | optional: Splash, a faster engine for local models |
 | `service/apple.py` | optional: Apple's small model on the NPU |
 | `app/` | the menu bar app |
 | `manage.py` | install, refresh, uninstall |
@@ -36,7 +37,7 @@ There are two keys in `~/.agent-hub/state`. The *client* key lets Hermes chat an
 tests/run.py
 ```
 
-Fourteen suites run at the same time, in under a minute, each with its own hub, home folder and stand-in programs. They use no subscription and do not touch an installed hub. `tests/run.py codex team` runs only those and shows everything.
+Fifteen suites run at the same time, in under a minute, each with its own hub, home folder and stand-in programs. They use no subscription and do not touch an installed hub. `tests/run.py codex team` runs only those and shows everything.
 
 ```bash
 tests/install_check.py

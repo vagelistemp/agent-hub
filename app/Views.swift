@@ -206,6 +206,7 @@ struct SplitBox: View {
     }
     func note(_ m: ModelInfo) -> String {
         if m.runs == "npu" { return "runs on the NPU" }
+        if m.runs == "splash" { return "runs on Splash, the faster engine" }
         let n = m.layers ?? 0; if m.can_split == true { return "\(m.cpu ?? 0) of \(n) layers use the CPU" }
         return n > 0 ? "\(n) layers, all on GPU" : "all on GPU"
     }

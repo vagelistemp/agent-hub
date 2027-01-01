@@ -2,6 +2,11 @@
 
 The newest is on top. To update: `git pull`, then `./install.sh`. Your settings stay.
 
+## 1.4.0 (1 January 2027)
+
+**New**
+- Splash, a faster engine for some local models on Apple silicon, as an option. On a 16 GB M5 MacBook Air it wrote 2 to 5 times as fast as llama.cpp with the same Qwen 4 file. The hub starts and stops it, and your usual local model can be its backup. Off until you add a model. [How it works](docs/SETTINGS.md#splash-a-faster-engine)
+
 ## 1.3.1 (25 December 2026)
 
 **Safer**

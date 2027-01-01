@@ -213,7 +213,7 @@ def uninstall(a):
     for f, to in n.get("links", {}).items():
         if os.path.islink(f) and os.readlink(f) == to: os.unlink(f)
     if h.get("providers"): raise Stop("Removed, except for these Hermes entries: " + ", ".join(h["providers"]) + ". Run this again when Hermes works.")
-    os.unlink(p["note"]); shutil.rmtree(p["program"], ignore_errors=True); shutil.rmtree(p["root"] + "/talk", ignore_errors=True); left = p["root"] + "/worktrees"
+    os.unlink(p["note"]); shutil.rmtree(p["program"], ignore_errors=True); shutil.rmtree(p["root"] + "/talk", ignore_errors=True); shutil.rmtree(p["root"] + "/splash-cache", ignore_errors=True); left = p["root"] + "/worktrees"
     if a.all:
         for x in ("state", "logs"): shutil.rmtree(f"{p['root']}/{x}", ignore_errors=True)
         if os.path.exists(FILE): os.unlink(FILE)
