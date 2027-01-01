@@ -25,7 +25,7 @@ while True:
     l=sys.stdin.readline()
     if not l: break
     m=json.loads(l); k=m.get('method'); p=m.get('params') or {}; i=m.get('id')
-    if k=='initialize': out({'id':i,'result':{'protocolVersion':1,'agentCapabilities':{'loadSession':True,'promptCapabilities':{'image':False}},'authMethods':([{'id':'cached_token','name':'x'}] if not flag('SIGNEDOUT') else [])+[{'id':'grok.com','name':'y'}] if G else [{'id':'oauth-personal','name':'z'}]}}); authed=not G
+    if k=='initialize': out({'id':i,'result':{'protocolVersion':1,'agentCapabilities':{'loadSession':True,'promptCapabilities':{'image':flag('SEES')}},'authMethods':([{'id':'cached_token','name':'x'}] if not flag('SIGNEDOUT') else [])+[{'id':'grok.com','name':'y'}] if G else [{'id':'oauth-personal','name':'z'}]}}); authed=not G
     elif k=='authenticate': authed=p['methodId']=='cached_token'; log({'auth':p['methodId']}); out({'id':i,'result':{}})
     elif k in ('session/new','session/load'):
         if flag('SIGNEDOUT') or not authed: out({'id':i,'error':{'code':-32000,'message':'Authentication required'}}); continue
@@ -44,6 +44,12 @@ while True:
         t=p['prompt'][0]['text']; q=t.split('</context>')[-1].split('</about>')[-1].strip(); hang=None; log({'prompt':t[:4000]})
         if 'You are the advisor' in t: say('ADVICE from '+cur['model']+' '+cur['effort']+' saw '+('PLUM' if 'PLUM' in t else 'nothing')+(' newfile' if 'fresh.txt' in t else '')); fin(i)
         elif 'one worker in a team' in t: open('w%s.py'%('g' if G else 'a'),'w').write('W=1\n'); (tool(None,{})[0].count('ask_advisor') and open('wg.txt','w').write(tool('ask_advisor',{'question':'ok?'})[1])); say('did it'); fin(i)
+        elif 'Use your image generation tool' in t:
+            import shutil; d=S+'brain/c1'; os.makedirs(d,exist_ok=True); f='%s/a_%d.png'%(d,time.time_ns())
+            if 'ASKS' in t: act=('run',''); perm(i,{'toolCallId':'t4','title':'rm x','kind':'execute','rawInput':{'command':'rm x'}}); continue
+            if 'OUTSIDE' in t: f=S+'made.png'
+            else: shutil.copyfile(S+'made.png',f)
+            say('done' if 'NOPATH' in t else '[a](file://%s)'%f); fin(i)
         elif q.startswith('EDIT'): 
             f=os.getcwd()+'/'+(q.split()[1] if len(q.split())>1 else 'm.py'); act=('edit',f); perm(i,{'toolCallId':'t1','title':'Edit file','kind':'edit','content':[{'type':'diff','path':f,'oldText':'a','newText':'b'}]})
         elif q.startswith('MCP'): act=('run',''); perm(i,{'toolCallId':'t3','name':'call_mcp_tool','title':'MCP Tool x','kind':'execute','rawInput':{'ServerName':q.split()[1],'ToolName':'x','Arguments':{}}})

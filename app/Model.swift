@@ -15,7 +15,7 @@ struct AIModel: Codable, Identifiable { let id, name, about: String; let efforts
 struct AgentInfo: Codable { let name, good_at, problem, login: String; let installed: Bool; let models: [AIModel] }
 struct HubSettings: Codable, Equatable {
     var profile = "balanced", claude_on = true, codex_on = true, claude_mode = "ask", codex_mode = "ask", handoff_mode = "edits", handoff_effort = "medium"
-    var cutoff = 80, warn = 80, idle_min = 15, image_bits = "auto"
+    var cutoff = 80, warn = 80, idle_min = 15, image_bits = "auto", picture_by = "local"
     var grok_on = true, gemini_on = true, grok_mode = "ask", gemini_mode = "ask", lead = "claude", reviewer = "", notes = "projects", project_log = true, journal = false, claude_chrome = false, chat_ok = true, bypass = false
     var picks: [String: [String: Pick]] = [:], picks_before: [String: [String: AnyPick]] = [:], notes_for: [String] = []
     func on(_ a: String) -> Bool { ["claude": claude_on, "codex": codex_on, "grok": grok_on, "gemini": gemini_on][a] ?? true }
@@ -34,7 +34,7 @@ struct Setup: Codable, Identifiable { let id, name, about: String; let active: B
 struct Trouble: Codable { let at: Double; let text: String }
 struct HubState: Codable {
     let rev: Int; let loaded: String?; let active: Int; let switching, picture: Bool; let models: [ModelInfo]; let memory: Mem; let settings: HubSettings
-    let approvals: [Approval]; let jobs: [JobInfo]; let limits: [String: Limit?]; let blocked: [String: String]; let agents: [String: AgentInfo]; let setups: [Setup]; let sessions: [Session]; let recent: [Past]; let error: Trouble?; let notes: Notes; let pictures: Bool; let logs, guide: String
+    let approvals: [Approval]; let jobs: [JobInfo]; let limits: [String: Limit?]; let blocked: [String: String]; let agents: [String: AgentInfo]; let setups: [Setup]; let sessions: [Session]; let recent: [Past]; let error: Trouble?; let notes: Notes; let pictures: Bool; let picture_folder: String; let logs, guide: String
     var version: String?
     var local: Bool { agents["local"]?.installed == true }
 }
@@ -58,6 +58,9 @@ struct Config {
 }
 struct Notes: Codable { let vault, folder: String }
 
+struct Draft { var text = "", shape = "square", by = UserDefaults.standard.string(forKey: "maker") ?? "", file: String? }
+let makers = [("local", "This Mac"), ("gemini", "Nano Banana"), ("codex", "ChatGPT")]
+
 @MainActor final class Hub: ObservableObject {
     @Published var state: HubState?
     @Published var offline = false
@@ -65,6 +68,7 @@ struct Notes: Codable { let vault, folder: String }
     @Published var history: [Past] = []
     @Published var message: String?
     @Published var muted = false
+    @Published var draft = Draft()   // here, so it survives the menu closing while a file is chosen
     let port = Config.port, folder = Config.state
     private var known = Set<String>(), warned = Set<String>(), jobs: Set<String>?, panel: ApprovalPanel?
 

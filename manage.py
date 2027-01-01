@@ -162,7 +162,7 @@ def to_hermes(n):
             if r.returncode: raise Stop(f"Hermes did not accept the entry {k}: {r.stdout.strip()[-400:]}")
         if not mine: done["providers"].append(k); note(n)
         made.append(e["name"])
-    copies = [("skills/git-projects", "skills/software-development/git-projects")] + ([("plugins/pictures", "plugins/image_gen/agent-hub-pictures")] if C["pictures"]["command"] else [])
+    copies = [("skills/git-projects", "skills/software-development/git-projects"), ("plugins/pictures", "plugins/image_gen/agent-hub-pictures")]
     for src, dst in copies:
         dst = f"{HERMES}/{dst}"
         if os.path.exists(dst) and dst not in done["copies"]: say(f"  kept your own {dst}"); continue

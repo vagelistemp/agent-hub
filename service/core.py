@@ -49,13 +49,13 @@ def good_picks(v):
     return isinstance(v, dict) and all(a in PICKS and isinstance(us, dict) and all(u in PICKS[a] and isinstance(f, dict) and all(k in FIELD and FIELD[k](x) for k, x in f.items()) for u, f in us.items()) for a, us in v.items())
 class Settings:
     DEFAULT = {"profile": "balanced", "claude_on": True, "codex_on": True, "claude_mode": "ask", "codex_mode": "ask", "handoff_mode": "edits",
-               "handoff_effort": "medium", "cutoff": 80, "warn": 80, "idle_min": 15, "image_bits": "auto",
+               "handoff_effort": "medium", "cutoff": 80, "warn": 80, "idle_min": 15, "image_bits": "auto", "picture_by": "local",
                "grok_on": True, "gemini_on": True, "grok_mode": "ask", "gemini_mode": "ask", "picks": PICKS, "lead": "claude", "reviewer": "", "notes": "projects", "notes_for": ["claude", "codex"], "project_log": True, "journal": False, "chat_ok": True, "bypass": False, "claude_chrome": False, "before_save": {}, "picks_before": {}, "engines": {}}
     CHECK = {"profile": lambda v: v in PROFILES, "claude_on": lambda v: isinstance(v, bool), "codex_on": lambda v: isinstance(v, bool),
              "claude_mode": lambda v: v in MODES, "codex_mode": lambda v: v in MODES, "handoff_mode": lambda v: v in MODES,
              "handoff_effort": lambda v: v in ("low", "medium", "high"), "cutoff": lambda v: type(v) is int and 10 <= v <= 100,
              "warn": lambda v: type(v) is int and 10 <= v <= 100, "idle_min": lambda v: type(v) is int and 1 <= v <= 240,
-             "image_bits": lambda v: v in ("auto", "4", "8"), "engines": lambda v: isinstance(v, dict) and all(isinstance(m, str) and e in ("auto", "splash", "llama") for m, e in v.items()), "picks": good_picks, "lead": lambda v: v in CLOUD, "reviewer": lambda v: v == "" or v in CLOUD,
+             "image_bits": lambda v: v in ("auto", "4", "8"), "picture_by": lambda v: v in ("local", "gemini", "codex"), "engines": lambda v: isinstance(v, dict) and all(isinstance(m, str) and e in ("auto", "splash", "llama") for m, e in v.items()), "picks": good_picks, "lead": lambda v: v in CLOUD, "reviewer": lambda v: v == "" or v in CLOUD,
              "notes": lambda v: v in ("off", "projects", "all"), "project_log": lambda v: isinstance(v, bool), "journal": lambda v: isinstance(v, bool), "claude_chrome": lambda v: isinstance(v, bool), "chat_ok": lambda v: isinstance(v, bool), "bypass": lambda v: isinstance(v, bool), "picks_before": good_picks,
              "notes_for": lambda v: isinstance(v, list) and all(a in CLOUD for a in v), "before_save": lambda v: isinstance(v, dict) and all(k in ("grok_on", "gemini_on") and isinstance(x, bool) for k, x in v.items()),
              **{a + "_on": lambda v: isinstance(v, bool) for a in ("grok", "gemini")}, **{a + "_mode": lambda v: v in MODES for a in ("grok", "gemini")}}

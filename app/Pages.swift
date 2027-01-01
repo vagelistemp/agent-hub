@@ -10,7 +10,7 @@ struct Panel: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                Picker("Page", selection: $tabBox.v) { ForEach(["Home", "Models", "Agents", "Activity"].filter { $0 != "Models" || hub.state?.models.isEmpty == false }, id: \.self) { Text($0) } }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                Picker("Page", selection: $tabBox.v) { ForEach(["Home", "Models", "Agents", "Media", "Activity"].filter { $0 != "Models" || hub.state?.models.isEmpty == false }, id: \.self) { Text($0) } }.pickerStyle(.segmented).labelsHidden().fixedSize()
                 Spacer()
                 Button { tabBox.v = tabBox.v == "Settings" ? "Home" : "Settings" } label: { Image(systemName: tabBox.v == "Settings" ? "gearshape.fill" : "gearshape").font(.title3).frame(width: 26, height: 24).contentShape(.rect) }
                     .buttonStyle(.plain).foregroundStyle(tabBox.v == "Settings" ? Color.accentColor : .secondary).help("Settings").accessibilityLabel("Settings")
@@ -27,7 +27,7 @@ struct Panel: View {
                         case "Models": ModelsView(hub: hub, s: s, open: open)
                         case "Agents": AgentsView(hub: hub, s: s, open: open)
                         case "Activity": ActivityView(hub: hub, s: s, show: open ?? "usage")
-                        case "Picture": PictureView(hub: hub, s: s)
+                        case "Media": MediaView(hub: hub, s: s, open: open)
                         case "Settings": SettingsView(hub: hub, s: s, open: open)
                         default: HomeView(hub: hub, s: s, open: open)
                         }
@@ -42,7 +42,6 @@ struct Panel: View {
                 Button { hub.openApp("Hermes") } label: { Label("Hermes", systemImage: "bubble.left.and.bubble.right") }
                 let pages = (hub.state?.models ?? []).filter { $0.page == true }
                 if !pages.isEmpty { Menu { ForEach(pages) { m in Button(m.label) { hub.chat(m) } } } label: { Label("Chat page", systemImage: "globe") }.fixedSize().help("A plain chat in your browser with one of your local models") }
-                if hub.state?.pictures == true { Button { tabBox.v = "Picture" } label: { Label("Picture", systemImage: "photo") } }
                 Menu {
                     if let s = hub.state { if !s.notes.vault.isEmpty { Button("Notes") { hub.open(s.notes.vault) } }; Button("Logs") { hub.open(s.logs) }; Button("Guide") { hub.open(s.guide) }; Divider() }
                     Button("Quit Agent Hub menu") { NSApp.terminate(nil) }
@@ -357,4 +356,69 @@ struct SettingsView: View {
             }
         }.task { hub.checkMuted() }
     }
+}
+
+// ---- pictures
+struct MediaView: View {
+    @ObservedObject var hub: Hub; let s: HubState
+    var list: [(String, String)] { makers.filter { $0.0 != "local" || s.pictures } }
+    /// The one chosen last, else the first that is ready.
+    var by: String { list.contains { $0.0 == hub.draft.by } ? hub.draft.by : list.first { s.agents[$0.0]?.installed == true }?.0 ?? list[0].0 }
+    var jobs: [JobInfo] { s.jobs.filter { $0.kind == "image" } }
+    var trouble: String { guard by != "local", let i = s.agents[by] else { return "" }; return !i.installed ? "\(i.name) is not installed on this Mac." : i.problem }
+    var about: String {
+        switch by {
+        case "gemini": "Free with your Google sign-in, with a limit. About half a minute. Your text and picture go to Google."
+        case "codex": "Part of your ChatGPT plan. One picture uses about as much as 3 to 5 messages. About half a minute. Your text and picture go to OpenAI."
+        default: "Made by your own picture program: nothing leaves this Mac. A local model rests meanwhile."
+        }
+    }
+    func choose() {
+        let p = NSOpenPanel(); p.allowedContentTypes = [.image]; p.allowsMultipleSelection = false; p.message = "Choose the picture to change"; p.level = .floating
+        NSApp.activate(ignoringOtherApps: true); if p.runModal() == .OK, let u = p.url { hub.draft.file = u.path }
+    }
+    func create() {
+        var b: [String: Any] = ["prompt": hub.draft.text, "aspect": hub.draft.shape, "by": by]; if let f = hub.draft.file { b["image"] = f }
+        hub.post("/hub/picture", b)
+    }
+    var hermesMaker: String { s.settings.picture_by == "local" && !s.pictures ? "" : s.settings.picture_by }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Card {
+                Text(hub.draft.file == nil ? "Make a picture" : "Change a picture").font(.headline)
+                Picker("Made by", selection: Binding(get: { by }, set: { hub.draft.by = $0; UserDefaults.standard.set($0, forKey: "maker") })) { ForEach(list, id: \.0) { Text($0.1).tag($0.0) } }.pickerStyle(.segmented).labelsHidden()
+                Note(trouble.isEmpty ? about : trouble, trouble.isEmpty ? .secondary : .orange)
+                TextField(hub.draft.file == nil ? "Describe the picture" : "Describe what should change", text: $hub.draft.text, axis: .vertical).lineLimit(3...6).textFieldStyle(.roundedBorder)
+                if let f = hub.draft.file {
+                    HStack { Image(systemName: "photo"); Text((f as NSString).lastPathComponent).lineLimit(1).truncationMode(.middle); Spacer(); Button("Remove") { hub.draft.file = nil }.controlSize(.small) }
+                } else {
+                    Picker("Shape", selection: $hub.draft.shape) { Text("Square").tag("square"); Text("Landscape").tag("landscape"); Text("Portrait").tag("portrait"); Text("Wide").tag("wide"); Text("Tall").tag("tall") }.fixedSize()
+                }
+                HStack {
+                    Button("Create") { create() }.buttonStyle(.borderedProminent).disabled(hub.draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !jobs.isEmpty || !trouble.isEmpty)
+                    if hub.draft.file == nil { Button("Change a picture...") { choose() } }
+                    Spacer()
+                }
+            }
+            if !jobs.isEmpty { Card { ForEach(jobs) { JobRow(hub: hub, j: $0) } } }
+            if let r = s.recent.first(where: { $0.kind == "image" }) {
+                Card { HStack {
+                    VStack(alignment: .leading, spacing: 2) { Text(r.status == "done" ? "Last picture" : r.status == "stopped" ? "Last picture: stopped" : "Last picture: not made"); Note(r.status == "failed" ? r.note ?? "" : "\(makers.first { $0.0 == r.agent }?.1 ?? "This Mac"), \(when(r.ended))") }
+                    Spacer(); if r.status == "done", let f = r.note { Button("Show it") { hub.open(f) } }
+                } }
+            }
+            Fold(id: "hermes", title: "In Hermes", sub: hermesMaker == "" ? "Nobody is chosen yet" : "Made by " + (makers.first { $0.0 == hermesMaker }?.1 ?? ""), open: fold) {} content: {
+                Picker("Who makes them", selection: Binding(get: { hermesMaker }, set: { hub.set("picture_by", $0 == "" ? "local" : $0) })) { if !s.pictures { Text("Nobody").tag("") }; ForEach(list, id: \.0) { Text($0.1).tag($0.0) } }
+                Note("Just ask: \"make a picture of ...\". To change a picture, give its file path. The agents use the same one. For this, choose \"Agent Hub pictures\" once in `hermes tools`.")
+                if s.settings.picture_by != "local" { Note("Pictures you ask Hermes to change are then sent to \(s.settings.picture_by == "gemini" ? "Google" : "OpenAI").", .orange) }
+            }
+            Fold(id: "files", title: "Files", sub: "Where pictures are kept", open: fold) {} content: {
+                if s.pictures { Picker("Quality of your own program", selection: Binding(get: { s.settings.image_bits }, set: { hub.set("image_bits", $0) })) { Text("Choose by free memory").tag("auto"); Text("Best (8-bit)").tag("8"); Text("Less memory (4-bit)").tag("4") } }
+                Note("Nano Banana and ChatGPT pictures: " + s.picture_folder.replacingOccurrences(of: Config.home, with: "~"))
+                Button("Open the folder") { try? FileManager.default.createDirectory(atPath: s.picture_folder, withIntermediateDirectories: true); hub.open(s.picture_folder) }.controlSize(.small)
+            }
+        }
+    }
+    @StateObject private var fold: Held<String?>
+    init(hub: Hub, s: HubState, open: String? = nil) { self.hub = hub; self.s = s; _fold = .init(wrappedValue: Held(open)) }
 }

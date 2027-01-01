@@ -10,7 +10,7 @@ TOOLS = os.path.dirname(os.path.abspath(__file__)) + "/hub_tools.py"
 ABOUT = ("You are used from the Hermes app, through the user's Agent Hub. The user reads only your chat text, so ask questions as plain text and end your turn. "
          "Commands that need approval are shown to the user by the hub; if one is denied, do not look for a way around it. "
          "For larger work in a git project, `gitwork help` lists commands for separate working copies, save points, tests and merging. "
-         "The ai_hub tools give you what the user has switched on: for example their notes, pictures made on this Mac, or an advisor.")
+         "The ai_hub tools give you what the user has switched on: for example their notes, pictures, or an advisor.")
 ADVISOR = (" The user has switched on an advisor for you: {name}. Call the ai_hub tool ask_advisor before you settle on an approach for work that is not trivial, when you are stuck, "
            "and before you say a larger task is finished. Say in your answer what you took from the advice. Do not call it for simple questions or tiny changes.")
 ASK = ["rm *", "rmdir *", "unlink *", "sudo *", "chmod *", "chown *", "kill *", "pkill *", "killall *", "find * -delete*", "git push*", "git reset*", "git clean*",
@@ -28,7 +28,7 @@ class Agent:
     def __init__(s, cwd, native=None, mode="ask", model=None, effort=None, advisor=None, advisor_effort=None, helpers=False):
         s.cwd, s.native, s.mode, s.model, s.effort, s.grants, s.p, s.used = cwd, native, mode, model, effort, set(), None, time.time()
         s.advisor, s.advisor_effort, s.helpers, s.job, s.emit, s.story, s.asked = advisor, advisor_effort, helpers, None, None, [], 0
-        s.token = uuid.uuid4().hex + uuid.uuid4().hex
+        s.token = uuid.uuid4().hex + uuid.uuid4().hex; s.pictures = []
     def setup(s): return (s.mode, s.model, s.effort, s.advisor, s.advisor_effort, s.helpers)
     def about(s): return ABOUT + (ADVISOR.format(name=tools.label(s.advisor)) if s.advisor and s.helpers else "")
     def tool_env(s): return {"AI_HUB_TOKEN": s.token, "AI_HUB_PORT": str(PORT)}
@@ -226,6 +226,7 @@ class Codex(Agent):
                 elif k == "fileChange": emit("note", "Editing: " + ", ".join(s.paths(i)) + "\n"); job.say("editing " + ", ".join(s.paths(i)))
             elif t == "item/completed" and x.get("item", {}).get("type") == "fileChange" and x["item"].get("status") in (None, "completed"):
                 job.files += [f for f in s.paths(x["item"]) if f not in job.files]
+            elif t == "item/completed" and x.get("item", {}).get("type") == "imageGeneration": s.pictures.append(x["item"])
             elif t == "thread/tokenUsage/updated":
                 u = x.get("tokenUsage", {}).get("last", {}); c = u.get("cachedInputTokens") or 0
                 job.tin += (u.get("inputTokens") or 0) - c; job.tcached += c; job.tout += u.get("outputTokens") or 0

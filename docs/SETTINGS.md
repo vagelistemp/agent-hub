@@ -163,12 +163,24 @@ Recent versions of macOS come with a small model and the command `fm`. On an M5 
 
 It gets only the conversation, about 3,500 words, and the oldest parts drop off. It has no tools and cannot open files, its safety filter sometimes refuses harmless questions, and it is weaker in smaller languages. The hub never runs it beside another local model: together both became slow and video froze. If port 8002 is taken, set `"apple_port"`.
 
-## Pictures (advanced)
+## Pictures
 
-With a picture program set, Hermes and the agents can ask for pictures:
+The page Media makes a picture, or changes one you have. You choose who makes it:
+
+| | Cost | Needs |
+|---|---|---|
+| Nano Banana | free with a Google sign-in, with a limit | Gemini (`agy`) signed in |
+| ChatGPT | part of your plan; a picture uses about 3 to 5 times as much as a normal message | Codex signed in |
+| This Mac | free, nothing leaves the Mac | your own picture program, see below |
+
+With the first two, your words and the picture you want to change go to Google or OpenAI. The programs work read-only for this: they can make the picture and nothing else. Results are kept in `~/Pictures/Agent Hub`. Another folder: `"pictures": {"folder": "~/somewhere"}` in the settings file.
+
+**In Hermes.** Choose who makes pictures there under Media, "In Hermes", and choose *Agent Hub pictures* once in `hermes tools`. Then ask: "make a picture of ...". The agents use the same one. Nobody is chosen at first. The on and off switches and the cutoff of your limits count here.
+
+### Your own picture program (advanced)
 
 ```json
 "pictures": {"name": "Pictures", "command": "~/bin/img"}
 ```
 
-It is called as `img "description" --width 1024 --height 1024`, or `img "description" --image-paths photo.png` to change a picture, and must print a line `saved /full/path.png`. The variable `IMG_BITS` is `8` or `4`, depending on free memory. Run `./install.sh` again, then choose *Pictures (this Mac)* for pictures in `hermes tools`.
+It is called as `img "description" --width 1024 --height 1024`, or `img "description" --image-paths photo.png` to change a picture, and must print a line `saved /full/path.png`. The variable `IMG_BITS` is `8` or `4`, depending on free memory. Run `agent-hub restart` afterwards.

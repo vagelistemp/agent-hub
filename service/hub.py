@@ -10,7 +10,8 @@ import hmac, http.client, json, select, signal, socket, subprocess, threading, t
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from core import *
 import catalog, journal, models, sessions, speed, tools, usage
-from models import board, Busy, make_picture
+from models import board, Busy
+from media import picture, MAKERS, OUT
 from warm import warm
 board.prepare = warm.prepare
 from agents import refresh_codex
@@ -25,7 +26,7 @@ def state():
             "settings": settings.d, "approvals": approvals.list(), "jobs": [dict(j.info(), session=getattr(j, "session", None)) for j in list(Job.live.values())],
             "limits": {a: limits.get(a) for a in CLOUD}, "blocked": {a: limits.blocked(a) for a in CLOUD}, "agents": catalog.info(), "setups": catalog.setups(),
             "sessions": db.run("select key,agent,cwd,mode,title,updated from sessions order by updated desc limit 12"),
-            "recent": db.run("select id,kind,agent,title,status,started,ended,note from jobs where ended is not null order by ended desc limit 8"), "version": config.VERSION, "notes": {"vault": config.VAULT, "folder": config.NOTES}, "pictures": bool(config.IMG), "logs": config.ROOT + "/logs", "guide": os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/README.md", "error": errors[-1] if errors and time.time() - errors[-1]["at"] < 600 else None}
+            "recent": db.run("select id,kind,agent,title,status,started,ended,note from jobs where ended is not null order by ended desc limit 8"), "version": config.VERSION, "notes": {"vault": config.VAULT, "folder": config.NOTES}, "pictures": bool(config.IMG), "picture_folder": OUT, "logs": config.ROOT + "/logs", "guide": os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/README.md", "error": errors[-1] if errors and time.time() - errors[-1]["at"] < 600 else None}
 
 def later(f, *a):
     def go():
@@ -133,7 +134,7 @@ class H(BaseHTTPRequestHandler):
             if l: l.mode = b["mode"]
             db.run("update sessions set mode=? where key=?", b["mode"], b.get("key")); bump(); return ok()
         if p == "refresh": later(refresh_codex, 60); later(catalog.refresh, 20); return ok()
-        if p == "picture": later(make_picture, b.get("prompt"), b.get("aspect") or "square"); return ok()
+        if p == "picture": later(picture, b.get("prompt"), b.get("aspect") or "square", b.get("image") or None, None, None, b.get("by") or "local"); return ok()
         if p == "ask":
             if b.get("id"): a = sessions.Ask.all.get(b["id"]); why = "that job is not known any more"
             elif b.get("agent") in CLOUD and b.get("brief"): a, why = sessions.ask(b["agent"], str(b.get("folder") or ""), str(b["brief"]))
@@ -143,7 +144,7 @@ class H(BaseHTTPRequestHandler):
             return s.reply(200, {"done": a.done.is_set(), "ok": a.ok, "text": a.text, "id": a.id})
         if p == "image":
             h = []
-            try: return ok(path=make_picture(b.get("prompt"), b.get("aspect") or "square", b.get("image"), os.environ.get("HUB_IMAGE_DIR"), h))
+            try: by = settings["picture_by"]; return ok(path=picture(b.get("prompt"), b.get("aspect") or "square", b.get("image"), os.environ.get("HUB_IMAGE_DIR"), h, by, True), by=MAKERS[by], maker=by)
             except (Busy, subprocess.TimeoutExpired, OSError) as e: return s.reply(200, {"ok": False, "error": str(e)})
         s.fail(404, "not found")
     # ---- Claude, Codex, Team

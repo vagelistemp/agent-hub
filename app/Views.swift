@@ -114,34 +114,6 @@ struct Rows: View {
     var body: some View { Box(title: title) { ForEach(rows) { r in HStack { Circle().fill(hues[r.source] ?? .gray).frame(width: 7, height: 7); Text(r.name).lineLimit(1).truncationMode(.middle); Spacer(); Text(short(r.fresh)).monospacedDigit(); Text("+\(short(r.cached)) re-read").font(.caption).foregroundStyle(.secondary).frame(width: 96, alignment: .trailing) }.font(.callout) } } }
 }
 
-struct PictureView: View {
-    let hub: Hub; let s: HubState
-    @StateObject private var textBox = Held<String>(""); private var text: String { get { textBox.v } nonmutating set { textBox.v = newValue } }
-    @StateObject private var shapeBox = Held<String>("square"); private var shape: String { get { shapeBox.v } nonmutating set { shapeBox.v = newValue } }
-    var job: JobInfo? { s.jobs.first { $0.agent == "image" } }
-    var body: some View {
-        VStack(spacing: 10) {
-            Box(title: "Make a picture") {
-                TextField("Describe the picture", text: $textBox.v, axis: .vertical).lineLimit(3...6).textFieldStyle(.roundedBorder)
-                Picker("Shape", selection: $shapeBox.v) { Text("Square").tag("square"); Text("Landscape").tag("landscape"); Text("Portrait").tag("portrait"); Text("Wide").tag("wide"); Text("Tall").tag("tall") }
-                HStack { Button("Create") { hub.post("/hub/picture", ["prompt": text, "aspect": shape]) }.buttonStyle(.borderedProminent).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || job != nil); Spacer() }
-                Text(s.local ? "Can take a few minutes. The local model rests meanwhile." : "Can take a few minutes.").font(.caption).foregroundStyle(.secondary)
-            }
-            if let j = job { Box(title: "In progress") { JobRow(hub: hub, j: j) } }
-            if let r = s.recent.first(where: { $0.agent == "image" }) {
-                Box(title: "Last one from Hermes or this menu") {
-                    Text(r.title).lineLimit(2)
-                    if r.status == "done", let f = r.note { Button("Show it") { hub.open(f) } } else { Text(r.status == "stopped" ? "Stopped" : r.note ?? "Failed").font(.caption).foregroundStyle(.secondary) }
-                }
-            }
-            Box(title: "Picture model") {
-                Picker("Quality", selection: Binding(get: { s.settings.image_bits }, set: { hub.set("image_bits", $0) })) { Text("Choose by free memory").tag("auto"); Text("Best (8-bit)").tag("8"); Text("Less memory (4-bit)").tag("4") }
-            }
-            Text("In Hermes, just ask: \"make a picture of ...\". To change a picture, give its file path.").font(.caption).foregroundStyle(.secondary)
-        }
-    }
-}
-
 struct HistoryView: View {
     @ObservedObject var hub: Hub
     @StateObject private var openBox = Held<String?>(nil); private var open: String? { get { openBox.v } nonmutating set { openBox.v = newValue } }
@@ -162,7 +134,7 @@ struct HistoryView: View {
                             if let c = h.cwd, !c.isEmpty { Button(c.replacingOccurrences(of: NSHomeDirectory(), with: "~")) { hub.open(c) }.buttonStyle(.link) }
                             if h.tokens_out ?? 0 > 0 { Text("Tokens: \(short(h.tokens_in ?? 0)) read, \(short(h.tokens_out ?? 0)) written, \(short(h.tokens_cached ?? 0)) re-read") }
                             if !h.fileList.isEmpty { Text("Changed: " + h.fileList.joined(separator: ", ")).textSelection(.enabled) }
-                            if let n = h.note, !n.isEmpty, h.agent != "image" { Text(n).textSelection(.enabled) }
+                            if let n = h.note, !n.isEmpty, h.kind != "image" || h.status != "done" { Text(n).textSelection(.enabled) }
                         }.font(.caption).padding(.leading, 24)
                     }
                     Divider()
@@ -185,7 +157,7 @@ struct HistoryView: View {
         h.layoutSubtreeIfNeeded(); guard let r = h.bitmapImageRepForCachingDisplay(in: h.bounds) else { return }
         h.cacheDisplay(in: h.bounds, to: r); try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(dir)/\(name).png")); w.orderOut(nil)
     }
-    for (t, o) in [("Home", nil), ("Home", "codex"), ("Models", nil), ("Models", hub.state?.models.first { ($0.engines ?? []).count > 1 }?.name ?? "-"), ("Models", hub.state?.models.first { $0.can_split == true }?.name ?? "-"), ("Agents", nil), ("Agents", "claude"), ("Agents", "team"), ("Activity", nil), ("Activity", "history"), ("Picture", nil), ("Settings", nil), ("Settings", "notes")] as [(String, String?)] {
+    for (t, o) in [("Home", nil), ("Home", "codex"), ("Models", nil), ("Models", hub.state?.models.first { ($0.engines ?? []).count > 1 }?.name ?? "-"), ("Models", hub.state?.models.first { $0.can_split == true }?.name ?? "-"), ("Agents", nil), ("Agents", "claude"), ("Agents", "team"), ("Activity", nil), ("Activity", "history"), ("Media", nil), ("Media", "hermes"), ("Media", "files"), ("Settings", nil), ("Settings", "notes")] as [(String, String?)] {
         if t == "Activity", o == nil { hub.loadUsage(7); try? await Task.sleep(for: .seconds(4)) }
         await shot(Panel(hub: hub, start: t, open: o), t + (o.map { "-" + $0 } ?? ""), .init(width: 450, height: 600))
     }

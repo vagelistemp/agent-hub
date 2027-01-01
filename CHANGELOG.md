@@ -2,6 +2,14 @@
 
 The newest is on top. To update: `git pull`, then `./install.sh`. Your settings stay.
 
+## 1.6.0 (1 January 2027)
+
+**New**
+- The page Media: make or change a picture with Nano Banana (free with a Google sign-in, with a limit) or ChatGPT (part of your plan). It uses the programs you are already signed in to, so there is no key and no extra bill. Hermes and the agents can use it too, once you choose who makes their pictures. [Details](docs/SETTINGS.md#pictures)
+
+**Changed**
+- The picture plugin for Hermes is now called *Agent Hub pictures* and is always installed. It does nothing until you choose it in `hermes tools`.
+
 ## 1.5.0 (1 January 2027)
 
 **New**

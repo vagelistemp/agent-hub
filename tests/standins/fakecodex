@@ -10,6 +10,12 @@ for l in sys.stdin:
     elif k=='account/rateLimits/read': out({"id":m['id'],"result":{"rateLimits":{"primary":{"usedPercent":int(os.environ.get('FAKE_PCT','12')),"windowDurationMins":300,"resetsAt":time.time()+999},"secondary":{"usedPercent":5,"windowDurationMins":10080,"resetsAt":time.time()+9999}}}})
     elif k=='turn/start':
         t=m['params']['input'][0]['text']; out({"id":m['id'],"result":{"turn":{"id":"U1"}}})
+        if 'Use your image generation tool' in t:
+            import base64; P=os.environ['FAKE_DIR']; open(P+'/picture.json','w').write(json.dumps([t,[x['url'][:40] for x in m['params']['input'][1:]],pol]))
+            f=P+'/made.png'; it={"result":base64.b64encode(open(f,'rb').read()).decode()} if 'INLINE' in t else {"savedPath":f}
+            if 'HANG' in t: continue
+            if 'REFUSE' not in t: out({"method":"item/completed","params":{"item":dict(it,type="imageGeneration",status="completed")}})
+            out({"method":"item/agentMessage/delta","params":{"delta":"I cannot make that picture."}}); out({"method":"turn/completed","params":{"threadId":"T1","turn":{"id":"U1","status":"completed"}}}); continue
         if 'HANG' in t: continue
         def say(x): out({"method":"item/agentMessage/delta","params":{"delta":x}}); out({"method":"turn/completed","params":{"threadId":"T1","turn":{"id":"U1","status":"completed"}}})
         if 'You lead a small team' in t:

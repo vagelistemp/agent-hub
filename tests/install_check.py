@@ -23,7 +23,7 @@ try:
     check("your own command of the same name is kept", open(H + "/.local/bin/gitwork").read() == "mine\n" and os.path.islink(H + "/.local/bin/ask-grok"))
     check("keys are private", all(stat.S_IMODE(os.stat(f"{R}/state/{k}.key").st_mode) == 0o600 for k in ("client", "control")) and stat.S_IMODE(os.stat(R).st_mode) == 0o700)
     check("signed app", subprocess.run(["codesign", "--verify", APP + "/Agent Hub.app"]).returncode == 0); pics = T + "/pics"; os.makedirs(pics)
-    r = subprocess.run([APP + "/Agent Hub.app/Contents/MacOS/AIHub"], env=dict(env, HUB_RENDER=pics), stdout=-1, stderr=-2, text=True, timeout=90); check("app talks to this service, not another", os.path.exists(pics + "/Agents-team.png") and f"connected on port {PORT}, {R}/program/" in r.stdout, r.stdout[-900:])   # drawn only with data from the service
+    r = subprocess.run([APP + "/Agent Hub.app/Contents/MacOS/AIHub"], env=dict(env, HUB_RENDER=pics), stdout=-1, stderr=-2, text=True, timeout=90); check("app talks to this service, not another", os.path.exists(pics + "/Media.png") and f"connected on port {PORT}, {R}/program/" in r.stdout, r.stdout[-900:])   # drawn only with data from the service
     if os.environ.get("KEEP_PICS"): sh.copytree(pics, os.environ["KEEP_PICS"], dirs_exist_ok=True) if sys.version_info >= (3, 8) else None
     d = project("demo"); c, o = sh_(hermes, "-z", "hello there", "-m", "grok-m-fast", "--provider", "hub-grok", "--in", d); check("a real Hermes chat reaches the provider", c == 0 and "m-fast" in o, o[-900:])
     c, o = sh_(H + "/.local/bin/ask-gemini", d, "say hi"); check("handoff command works", c == 0 and "Done by Gemini" in o, o)

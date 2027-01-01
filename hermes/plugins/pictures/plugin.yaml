@@ -1,5 +1,5 @@
 name: agent-hub-pictures
 version: 1.0.0
-description: "Make and edit pictures on this Mac with the picture program set up in Agent Hub."
+description: "Make and edit pictures with the maker chosen in Agent Hub: Nano Banana, ChatGPT or your own picture program."
 author: agent-hub
 kind: backend

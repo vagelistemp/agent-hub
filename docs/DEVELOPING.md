@@ -21,7 +21,8 @@ To Hermes the hub looks like ordinary model servers, one per provider. Behind ea
 | `service/gitwork.py` | working copies, save points, merge and undo; also a command |
 | `service/journal.py` | chats in Claude Code, Codex and Hermes as notes |
 | `service/tools.py`, `hub_tools.py` | notes, pictures and advisor, offered to the agents |
-| `service/models.py` | optional local model and pictures |
+| `service/models.py` | optional local model and your own picture program |
+| `service/media.py` | pictures through the Gemini and Codex programs |
 | `service/warm.py` | keeps Hermes' instructions, already read by the local model, so new chats start fast |
 | `service/split.py` | how a local model is divided between GPU and CPU |
 | `service/splash.py` | optional: Splash, a faster engine for local models |
@@ -38,7 +39,7 @@ There are two keys in `~/.agent-hub/state`. The *client* key lets Hermes chat an
 tests/run.py
 ```
 
-Sixteen suites run at the same time, in under a minute, each with its own hub, home folder and stand-in programs. They use no subscription and do not touch an installed hub. `tests/run.py codex team` runs only those and shows everything.
+Seventeen suites run at the same time, in under a minute, each with its own hub, home folder and stand-in programs. They use no subscription and do not touch an installed hub. `tests/run.py codex team` runs only those and shows everything.
 
 ```bash
 tests/install_check.py

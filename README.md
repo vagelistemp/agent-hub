@@ -68,6 +68,7 @@ A folder that is not a git project yet becomes one when you say go. Passwords, k
 | Home | questions waiting for you, running work, who is on, limits, bypass permissions |
 | Models | only with a [local model](docs/SETTINGS.md#a-local-model-advanced): its engine, GPU and CPU, a speed test, its chat page |
 | Agents | one card per provider: model, effort, advice and what it may do, for single jobs, Team and Compare. Also quick setups, and who leads and reviews a team |
+| Media | make or change a picture with [Nano Banana, ChatGPT or your own program](docs/SETTINGS.md#pictures) |
 | Activity | tokens per day, model and project; finished work and what it changed |
 | Settings (the gear) | permissions, limits, notes, start at login |
 

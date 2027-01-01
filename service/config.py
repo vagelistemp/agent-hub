@@ -12,7 +12,7 @@ DEFAULT = {
               "apple": False, "apple_command": "/usr/bin/fm", "apple_port": 8002,
               "titles": {},                                                # names and a few words for the app, per model
               "splash": {}, "splash_command": "", "splash_port": 8003, "splash_cache": "6G"},
-    "pictures": {"name": "Pictures", "command": ""},
+    "pictures": {"name": "Pictures", "command": "", "folder": "~/Pictures/Agent Hub"},   # a picture program of your own; where the other pictures are kept
 }
 try: VERSION = open(os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/VERSION").read().strip()
 except OSError: VERSION = "?"

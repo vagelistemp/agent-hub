@@ -1,9 +1,9 @@
-"""Hermes picture provider: the picture program set up in Agent Hub, which frees the memory first."""
+"""Hermes picture provider, through Agent Hub: made by whoever is chosen in its menu, under Media."""
 import http.client, json, os
 from agent.image_gen_provider import DEFAULT_ASPECT_RATIO, ImageGenProvider, error_response, resolve_aspect_ratio, success_response
 
 HOME = os.path.expanduser("~")
-MODEL = "local-pictures"
+MODEL = "agent-hub-choice"
 def hub():
     """(port, key) from the hub's settings file."""
     try: c = json.load(open(HOME + "/.config/agent-hub/config.json"))
@@ -14,12 +14,12 @@ class Pictures(ImageGenProvider):
     @property
     def name(self): return "agent-hub-pictures"
     @property
-    def display_name(self): return "Pictures (this Mac)"
+    def display_name(self): return "Agent Hub pictures"
     def is_available(self): return os.path.exists(hub()[1])
-    def list_models(self): return [{"id": MODEL, "display": "Pictures on this Mac", "speed": "minutes", "strengths": "private, free", "price": "free"}]
+    def list_models(self): return [{"id": MODEL, "display": "Your choice in Agent Hub, under Media", "speed": "half a minute or more", "strengths": "uses your own sign-ins", "price": "no extra bill"}]
     def default_model(self): return MODEL
     def capabilities(self): return {"modalities": ["text", "image"], "max_reference_images": 1}
-    def get_setup_schema(self): return {"name": "Agent Hub pictures", "badge": "local", "tag": "Pictures made on this Mac", "env_vars": []}
+    def get_setup_schema(self): return {"name": "Agent Hub pictures", "badge": "hub", "tag": "Nano Banana, ChatGPT or your own picture program", "env_vars": []}
     def generate(self, prompt, aspect_ratio=DEFAULT_ASPECT_RATIO, *, image_url=None, reference_image_urls=None, **kwargs):
         aspect = resolve_aspect_ratio(aspect_ratio); info = dict(provider=self.name, model=MODEL, prompt=prompt, aspect_ratio=aspect)
         source = image_url or (reference_image_urls or [None])[0]
@@ -32,6 +32,7 @@ class Pictures(ImageGenProvider):
             r = json.loads(c.getresponse().read())
         except (OSError, ValueError, http.client.HTTPException) as e: return error_response(error=f"Agent Hub is not answering: {e}", **info)
         if not r.get("ok"): return error_response(error=str(r.get("error")), **info)
+        info["model"] = {"gemini": "nano-banana", "codex": "chatgpt-images", "local": "local-pictures"}.get(r.get("maker"), MODEL)
         return success_response(image=r["path"], modality="image" if source else "text", **info)
 
 def register(ctx): ctx.register_image_gen_provider(Pictures())

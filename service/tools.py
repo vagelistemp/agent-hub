@@ -64,7 +64,8 @@ def listing(a):
     if allowed_roots(a):
         ts += [T("search_notes", "Search the user's notes (project notes, decisions, earlier work). Look here first when a project has history.", query="Words to look for"), T("read_note", "Read one note found with search_notes.", path="Path as search_notes gave it")]
         if a.mode != "plan": ts.append(T("save_note", "Save a lasting note about this project in the user's notes: decisions and why, how to run it, open points. Replaces the note with the same title. Never put secrets in it.", title="Short title", text="The note, in Markdown"))
-    if IMG and a.mode != "plan": ts.append(T("make_picture", "Make a picture on this Mac (free, can take a few minutes). Returns the file path; copy it into the project if you need it there.", prompt="What the picture shows", aspect="square, landscape, portrait, wide or tall"))
+    by = settings["picture_by"]
+    if (IMG or by != "local") and a.mode != "plan": ts.append(T("make_picture", {"local": "Make a picture on this Mac (free, can take a few minutes).", "gemini": "Make a picture with Nano Banana (about half a minute). The description goes to Google.", "codex": "Make a picture with ChatGPT (about half a minute). Uses the user's ChatGPT allowance, so only when a picture is really wanted."}[by] + " Returns the file path; copy it into the project if you need it there.", prompt="What the picture shows", aspect="square, landscape, portrait, wide or tall"))
     return ts
 def label(a):
     p, _, m = a.partition(":"); import catalog; return catalog.name(p, m)
@@ -106,6 +107,6 @@ def call(token, tool, args):
     if tool == "read_note": t = read(s("path"), a); return {"ok": t is not None, "text": t if t is not None else "There is no such note, or it is not shared with you."}
     if tool == "save_note": p = save(a.cwd, s("title"), s("text")); return {"ok": bool(p), "text": f"Saved as {p}" if p else "Could not save it."}
     if tool == "make_picture":
-        import models
-        try: return {"ok": True, "text": models.make_picture(s("prompt"), s("aspect") or "square")}
+        import media
+        try: return {"ok": True, "text": media.picture(s("prompt"), s("aspect") or "square", by=settings["picture_by"], auto=True)}
         except Exception as e: return {"ok": False, "error": str(e)}
